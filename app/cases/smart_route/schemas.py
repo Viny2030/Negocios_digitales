@@ -9,15 +9,22 @@ modelo que entrenar ni versionar -- cada request es un problema de optimización
 combinatoria resuelto de punta a punta con los datos que trae (ver solver.py).
 """
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+# Infinity y NaN se rechazan con 422 (ver el mismo criterio en dynamic_pricing/schemas.py).
+_SOLO_NUMEROS_FINITOS = ConfigDict(allow_inf_nan=False)
 
 
 class GeoPoint(BaseModel):
+    model_config = _SOLO_NUMEROS_FINITOS
+
     lat: float = Field(..., ge=-90, le=90)
     lon: float = Field(..., ge=-180, le=180)
 
 
 class Stop(BaseModel):
+    model_config = _SOLO_NUMEROS_FINITOS
+
     stop_id: str
     location: GeoPoint
     demand: float = Field(..., ge=0, description="Peso/volumen que ocupa en el vehículo")
@@ -35,13 +42,57 @@ class Stop(BaseModel):
 
 
 class Vehicle(BaseModel):
+    model_config = _SOLO_NUMEROS_FINITOS
+
     vehicle_id: str
     capacity: float = Field(..., gt=0)
     average_speed_kmh: float = Field(default=30.0, gt=0)
     max_route_duration_min: float = Field(default=480.0, gt=0)
 
 
+# Ejemplo válido que muestran /docs y dashboard.html: un depósito y paradas a pocos km.
+EJEMPLO_RUTEO = {
+    "depot": {"lat": -34.6037, "lon": -58.3816},
+    "stops": [
+        {
+            "stop_id": "pedido-1",
+            "location": {"lat": -34.5875, "lon": -58.4200},
+            "demand": 3,
+            "time_window_start_min": 0,
+            "time_window_end_min": 120,
+        },
+        {
+            "stop_id": "pedido-2",
+            "location": {"lat": -34.6158, "lon": -58.4333},
+            "demand": 2,
+            "time_window_start_min": 30,
+            "time_window_end_min": 180,
+        },
+        {
+            "stop_id": "pedido-3",
+            "location": {"lat": -34.6345, "lon": -58.3631},
+            "demand": 4,
+            "time_window_start_min": 60,
+            "time_window_end_min": 240,
+        },
+        {
+            "stop_id": "pedido-4",
+            "location": {"lat": -34.5711, "lon": -58.3925},
+            "demand": 1,
+            "time_window_start_min": 0,
+            "time_window_end_min": 240,
+        },
+    ],
+    "vehicles": [
+        {"vehicle_id": "moto-1", "capacity": 5},
+        {"vehicle_id": "camioneta-1", "capacity": 10},
+    ],
+}
+
+
 class RoutingRequest(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [EJEMPLO_RUTEO]})
+
     depot: GeoPoint
     # El solver corre dentro del pedido: con 100 paradas tarda hasta unos 4 s, y con 200
     # en una sola ruta, más de 60 s. Si se acelera el 2-opt, este tope se puede subir.

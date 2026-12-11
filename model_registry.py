@@ -137,6 +137,23 @@ def get_current_metrics(models_dir: str, company_id: int, case: str) -> dict | N
     return metadata.get("metrics")
 
 
+def prune_versions(models_dir: str, company_id: int, case: str, keep: int) -> list[str]:
+    """Borra las versiones más viejas hasta dejar `keep` como máximo. Nunca borra la
+    vigente (puede ser de las más viejas tras un rollback) ni la más nueva (la que acaba
+    de devolver /train, aunque no se haya promovido). Devuelve los version_id borrados."""
+    root = _versions_dir(models_dir, company_id, case)
+    if not os.path.isdir(root):
+        return []
+    # El version_id empieza con un timestamp: el orden alfabético es el cronológico.
+    all_versions = sorted(os.listdir(root))
+    protected = {get_current_version_id(models_dir, company_id, case), all_versions[-1] if all_versions else None}
+    candidates = [v for v in all_versions if v not in protected]
+    removed = candidates[: max(len(all_versions) - keep, 0)]
+    for version_id in removed:
+        shutil.rmtree(os.path.join(root, version_id), ignore_errors=True)
+    return removed
+
+
 def list_versions(models_dir: str, company_id: int, case: str) -> list[dict]:
     """Historial completo de versiones (aprobadas o no), más recientes al final."""
     root = _versions_dir(models_dir, company_id, case)

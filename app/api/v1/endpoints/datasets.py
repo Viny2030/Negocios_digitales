@@ -12,7 +12,10 @@ activo" viven en app/services/dataset_ingestion.py, compartido con
 scripts/seed_dataset.py (carga directa sin pasar por HTTP, para desarrollo/tests).
 """
 
+import logging
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
@@ -21,9 +24,13 @@ from app.models.company import Company
 from app.models.dataset import CaseType, Dataset
 from app.schemas.common import DatasetOut
 from app.services.dataset_ingestion import (
+    CSV_PARSE_ERRORS,
+    DatasetFileMissingError,
+    DatasetQuotaError,
     DatasetSchemaError,
     DatasetTooLargeError,
     activate_dataset,
+    ensure_dataset_file,
     ingest_dataset,
     read_dataset_csv,
     replace_dataset,
@@ -33,6 +40,7 @@ from rate_limit import limiter
 from security import get_current_company
 
 router = APIRouter(prefix="/datasets", tags=["datasets"])
+logger = logging.getLogger(__name__)
 
 ALLOWED_EXTENSIONS = (".csv", ".tsv", ".txt")
 
@@ -41,6 +49,30 @@ def _check_extension(file: UploadFile) -> None:
     # Case-insensitive: Windows/Excel a veces guarda "DATOS.CSV" en mayúsculas.
     if not (file.filename or "").lower().endswith(ALLOWED_EXTENSIONS):
         raise HTTPException(status_code=400, detail="Solo se aceptan archivos .csv, .tsv o .txt")
+
+
+@contextmanager
+def _upload_errors_as_http() -> Iterator[None]:
+    """Traduce los errores de una carga a respuestas HTTP. Los de formato del CSV muestran
+    su mensaje (describe el archivo del propio cliente); cualquier otro es un error del
+    servidor: se registra completo en el log y al cliente le llega un 400 genérico, sin el
+    texto de la excepción (podía incluir rutas internas del servidor)."""
+    try:
+        yield
+    except DatasetTooLargeError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except DatasetSchemaError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except DatasetQuotaError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except CSV_PARSE_ERRORS as exc:
+        raise HTTPException(status_code=400, detail=f"No se pudo leer el CSV: {exc}") from exc
+    except Exception as exc:
+        logger.exception("Error inesperado al procesar un dataset subido")
+        raise HTTPException(
+            status_code=400,
+            detail="No se pudo leer el CSV. Revisá que sea texto separado por comas, punto y coma o tabulaciones.",
+        ) from exc
 
 
 def _get_owned_dataset(db: Session, company: Company, case: CaseType, dataset_id: int) -> Dataset:
@@ -72,14 +104,8 @@ def upload_dataset(
     `/activate` para volver a marcar como vigente un dataset anterior."""
     _check_extension(file)
 
-    try:
+    with _upload_errors_as_http():
         dataset, _created = ingest_dataset(db, company.id, case, file.filename, file.file, activate=True)
-    except DatasetTooLargeError as exc:
-        raise HTTPException(status_code=413, detail=str(exc)) from exc
-    except DatasetSchemaError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"No se pudo leer el CSV: {exc}") from exc
 
     return dataset
 
@@ -102,14 +128,8 @@ def replace_dataset_endpoint(
     _check_extension(file)
 
     dataset = _get_owned_dataset(db, company, case, dataset_id)
-    try:
+    with _upload_errors_as_http():
         dataset = replace_dataset(db, dataset, file.filename, file.file, activate=True)
-    except DatasetTooLargeError as exc:
-        raise HTTPException(status_code=413, detail=str(exc)) from exc
-    except DatasetSchemaError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"No se pudo leer el CSV: {exc}") from exc
 
     return dataset
 
@@ -171,6 +191,10 @@ def preview_dataset(
 ):
     """Devuelve las primeras filas del dataset, útil para validar el mapeo de columnas en el frontend."""
     dataset = _get_owned_dataset(db, company, case, dataset_id)
+    try:
+        ensure_dataset_file(dataset)
+    except DatasetFileMissingError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     df = read_dataset_csv(dataset.file_path, nrows=20)
     return {"columns": list(df.columns), "rows": df.fillna("").to_dict(orient="records")}

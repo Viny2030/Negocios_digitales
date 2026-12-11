@@ -430,7 +430,7 @@ BODY_ES = """
 <tr><td><strong>SmartRoute</strong></td><td>Planificar el reparto de una flota</td><td>Depósito, paradas con horario y vehículos, en cada pedido</td></tr>
 <tr><td><strong>LeadMatch</strong></td><td>Asignar cada lead al vendedor más conveniente</td><td>Leads y vendedores; opcionalmente, un histórico para entrenar un modelo propio</td></tr>
 </table></div>
-<p>Los ejemplos usan <code>http://localhost:8000</code>: reemplazalo por la dirección donde esté instalada la API. La referencia completa de cada campo está en <a href="/docs">/docs</a>.</p>
+<p>Los ejemplos usan <code>http://localhost:8000</code>: reemplazalo por la dirección donde esté instalada la API. La referencia completa de cada campo está en <a href="/docs">/docs</a>, con un pedido de ejemplo listo para probar en cada producto. Para probar desde el navegador sin escribir comandos, abrí el panel de pruebas en <a href="/dashboard">/dashboard</a>.</p>
 </section>
 
 <section id="inicio"><h2>2. Primeros pasos</h2>
@@ -561,6 +561,7 @@ BODY_ES = """
 <pre><code>curl http://localhost:8000/api/v1/lead-match/models -H "X-API-Key: TU_CLAVE"</code></pre>
 <p>Para dejar vigente una versión, ya sea una anterior o una que el entrenamiento no promovió:</p>
 <pre><code>curl -X POST http://localhost:8000/api/v1/lead-match/models/{version_id}/promote -H "X-API-Key: TU_CLAVE"</code></pre>
+<p>Se conservan las últimas 20 versiones. Las más viejas se borran al entrenar, salvo la vigente.</p>
 </section>
 
 <section id="datasets"><h2>8. Administrar datasets</h2>
@@ -573,6 +574,7 @@ BODY_ES = """
 <tr><td>Marcar como vigente</td><td><code>POST /api/v1/datasets/lead_match/{id}/activate</code></td><td>Es informativo: para entrenar siempre se indica el <code>dataset_id</code>.</td></tr>
 <tr><td>Borrar</td><td><code>DELETE /api/v1/datasets/lead_match/{id}</code></td><td>Borra el archivo y el registro, sin vuelta atrás. No afecta a los modelos ya entrenados.</td></tr>
 </table></div>
+<p>Cada empresa puede tener hasta 50 datasets y 500 MB en total. Al llegar al tope, borrá los que ya no uses o reemplazá uno existente.</p>
 </section>
 
 <section id="limites"><h2>9. Límites y errores</h2>
@@ -591,9 +593,9 @@ BODY_ES = """
 <tr><td>400</td><td>El archivo no es válido o no parece un dataset de leads</td><td>Revisá el formato y las columnas</td></tr>
 <tr><td>401</td><td>Falta la clave o no es válida</td><td>Revisá el header <code>X-API-Key</code></td></tr>
 <tr><td>404</td><td>El dataset no existe o es de otra empresa</td><td>Revisá el <code>id</code></td></tr>
-<tr><td>409</td><td>El email ya está registrado</td><td>Usá la clave existente</td></tr>
+<tr><td>409</td><td>El email ya está registrado, se llegó al tope de datasets o el archivo de un dataset ya no está en el servidor</td><td>Usá la clave existente, borrá datasets que no uses o volvé a subir el archivo con <code>PUT</code></td></tr>
 <tr><td>413</td><td>El archivo o el pedido es demasiado grande</td><td>Reducilo o dividilo</td></tr>
-<tr><td>422</td><td>Faltan datos, tienen un formato incorrecto o el pedido supera un tope</td><td>El detalle de la respuesta indica el campo o la columna</td></tr>
+<tr><td>422</td><td>Faltan datos, tienen un formato incorrecto (por ejemplo, <code>Infinity</code> o <code>NaN</code> en un número) o el pedido supera un tope</td><td>El detalle de la respuesta indica el campo o la columna</td></tr>
 <tr><td>429</td><td>Se superó un límite de pedidos</td><td>Esperá y reintentá</td></tr>
 </table></div>
 </section>
@@ -618,7 +620,8 @@ BODY_ES = """
 </ul>
 <h3>Cuenta</h3>
 <ul>
-<li>El alta no verifica el email, y el error 409 permite saber si un email ya está registrado.</li>
+<li>El alta no verifica el email, y el error 409 permite saber si un email ya está registrado. El email no distingue mayúsculas: se guarda en minúsculas.</li>
+<li>El historial de modelos guarda las últimas 20 versiones por empresa, y el espacio para datasets es de 50 archivos y 500 MB por empresa.</li>
 </ul>
 </section>
 
@@ -629,9 +632,10 @@ cp .env.example .env
 alembic upgrade head
 uvicorn app.main:app</code></pre>
 <ul>
-<li><strong>Base existente:</strong> hacé un backup y corré <code>alembic upgrade head</code> antes de arrancar la versión nueva. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir.</li>
+<li><strong>Base existente:</strong> hacé un backup y corré <code>alembic upgrade head</code> antes de arrancar la versión nueva. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir. Si dos empresas comparten email (sin distinguir mayúsculas), la migración se detiene sin cambios y lista los repetidos.</li>
 <li><strong>Detrás de un proxy o PaaS:</strong> definí <code>TRUSTED_PROXY_HOPS</code> (ver <code>.env.example</code>). Si no, todos los clientes comparten los límites por IP.</li>
 <li><strong>Archivos:</strong> los datasets y modelos se guardan en <code>storage/</code>. En un PaaS, montá ahí un volumen persistente o se perderán al redesplegar.</li>
+<li><strong>Cuotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> y <code>MAX_MODEL_VERSIONS</code> cambian los topes por empresa.</li>
 <li><strong>Varias instancias:</strong> los contadores de límites están en memoria de cada proceso. Para compartirlos hace falta un almacenamiento común, como Redis.</li>
 </ul>
 </section>
@@ -660,7 +664,7 @@ BODY_EN = """
 <tr><td><strong>SmartRoute</strong></td><td>Plans deliveries for a fleet</td><td>Depot, stops with time windows and vehicles, on every request</td></tr>
 <tr><td><strong>LeadMatch</strong></td><td>Assigns each lead to the best-suited sales rep</td><td>Leads and sales reps; optionally, a history to train your own model</td></tr>
 </table></div>
-<p>The examples use <code>http://localhost:8000</code>: replace it with the address where the API is installed. The full reference for every field is at <a href="/docs">/docs</a>.</p>
+<p>The examples use <code>http://localhost:8000</code>: replace it with the address where the API is installed. The full reference for every field is at <a href="/docs">/docs</a>, with a ready-to-try example request for each product. To try it from the browser without typing commands, open the test panel at <a href="/dashboard">/dashboard</a>.</p>
 </section>
 
 <section id="start"><h2>2. Getting started</h2>
@@ -791,6 +795,7 @@ BODY_EN = """
 <pre><code>curl http://localhost:8000/api/v1/lead-match/models -H "X-API-Key: YOUR_KEY"</code></pre>
 <p>To make a version current, whether an earlier one or one that training did not promote:</p>
 <pre><code>curl -X POST http://localhost:8000/api/v1/lead-match/models/{version_id}/promote -H "X-API-Key: YOUR_KEY"</code></pre>
+<p>The last 20 versions are kept. Older ones are deleted when training, except the current one.</p>
 </section>
 
 <section id="datasets"><h2>8. Managing datasets</h2>
@@ -803,6 +808,7 @@ BODY_EN = """
 <tr><td>Mark as current</td><td><code>POST /api/v1/datasets/lead_match/{id}/activate</code></td><td>For information only: training always takes a <code>dataset_id</code>.</td></tr>
 <tr><td>Delete</td><td><code>DELETE /api/v1/datasets/lead_match/{id}</code></td><td>Deletes the file and the record, permanently. Models already trained are not affected.</td></tr>
 </table></div>
+<p>Each company can have up to 50 datasets and 500 MB in total. When you reach the limit, delete the ones you no longer use or replace an existing one.</p>
 </section>
 
 <section id="limits"><h2>9. Limits and errors</h2>
@@ -821,9 +827,9 @@ BODY_EN = """
 <tr><td>400</td><td>The file is invalid or does not look like a leads dataset</td><td>Check the format and columns</td></tr>
 <tr><td>401</td><td>The key is missing or invalid</td><td>Check the <code>X-API-Key</code> header</td></tr>
 <tr><td>404</td><td>The dataset does not exist or belongs to another company</td><td>Check the <code>id</code></td></tr>
-<tr><td>409</td><td>The email is already registered</td><td>Use the existing key</td></tr>
+<tr><td>409</td><td>The email is already registered, the dataset limit was reached, or a dataset's file is no longer on the server</td><td>Use the existing key, delete datasets you no longer use, or upload the file again with <code>PUT</code></td></tr>
 <tr><td>413</td><td>The file or request is too large</td><td>Reduce or split it</td></tr>
-<tr><td>422</td><td>Data is missing, badly formatted, or the request exceeds a cap</td><td>The response detail names the field or column</td></tr>
+<tr><td>422</td><td>Data is missing, badly formatted (for example, <code>Infinity</code> or <code>NaN</code> in a number), or the request exceeds a cap</td><td>The response detail names the field or column</td></tr>
 <tr><td>429</td><td>A request limit was exceeded</td><td>Wait and retry</td></tr>
 </table></div>
 </section>
@@ -848,7 +854,8 @@ BODY_EN = """
 </ul>
 <h3>Account</h3>
 <ul>
-<li>Sign-up does not verify the email, and the 409 error reveals whether an email is already registered.</li>
+<li>Sign-up does not verify the email, and the 409 error reveals whether an email is already registered. The email is case-insensitive: it is stored in lowercase.</li>
+<li>The model history keeps the last 20 versions per company, and dataset storage is limited to 50 files and 500 MB per company.</li>
 </ul>
 </section>
 
@@ -859,9 +866,10 @@ cp .env.example .env
 alembic upgrade head
 uvicorn app.main:app</code></pre>
 <ul>
-<li><strong>Existing database:</strong> back it up and run <code>alembic upgrade head</code> before starting the new version. Keys already issued keep working, but that migration cannot be reverted.</li>
+<li><strong>Existing database:</strong> back it up and run <code>alembic upgrade head</code> before starting the new version. Keys already issued keep working, but that migration cannot be reverted. If two companies share an email (case-insensitive), the migration stops without changes and lists the duplicates.</li>
 <li><strong>Behind a proxy or PaaS:</strong> set <code>TRUSTED_PROXY_HOPS</code> (see <code>.env.example</code>). Otherwise, all clients share the per-IP limits.</li>
 <li><strong>Files:</strong> datasets and models are stored in <code>storage/</code>. On a PaaS, mount a persistent volume there or they will be lost on redeploy.</li>
+<li><strong>Quotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> and <code>MAX_MODEL_VERSIONS</code> change the per-company limits.</li>
 <li><strong>Multiple instances:</strong> limit counters live in each process's memory. Sharing them requires common storage such as Redis.</li>
 </ul>
 </section>

@@ -11,7 +11,11 @@ Dos componentes algorítmicos separados, cada uno con su propio módulo:
     período.
 """
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+# Infinity y NaN se rechazan con 422: con un modelo entrenado, sklearn falla ante un
+# infinito y el pedido terminaba en 500 (ver el mismo criterio en dynamic_pricing/schemas.py).
+_SOLO_NUMEROS_FINITOS = ConfigDict(allow_inf_nan=False)
 
 # Topes por pedido: el matching arma una matriz de leads x cupos de vendedores en memoria.
 MAX_LEADS = 1000
@@ -20,6 +24,8 @@ MAX_MATCH_CELLS = 2_000_000
 
 
 class LeadFeatures(BaseModel):
+    model_config = _SOLO_NUMEROS_FINITOS
+
     lead_id: str
     origin: str = Field(..., description="Canal de origen del lead, ej. 'paid_ads', 'organic', 'referral'")
     time_on_site_minutes: float = Field(..., ge=0)
@@ -27,6 +33,8 @@ class LeadFeatures(BaseModel):
 
 
 class SalesRep(BaseModel):
+    model_config = _SOLO_NUMEROS_FINITOS
+
     rep_id: str
     capacity: int = Field(..., ge=0, description="Cuántos leads puede tomar este vendedor en esta ronda")
     historical_close_rate: float = Field(
@@ -37,7 +45,24 @@ class SalesRep(BaseModel):
     )
 
 
+# Ejemplo válido que muestran /docs y dashboard.html: 3 leads y 2 vendedores con cupo.
+EJEMPLO_MATCH = {
+    "leads": [
+        {"lead_id": "lead-1", "origin": "paid_ads", "time_on_site_minutes": 12.5, "company_size": 80},
+        {"lead_id": "lead-2", "origin": "organic", "time_on_site_minutes": 3.0, "company_size": 15},
+        {"lead_id": "lead-3", "origin": "referral", "time_on_site_minutes": 25.0, "company_size": 400},
+    ],
+    "reps": [
+        {"rep_id": "ana", "capacity": 2, "historical_close_rate": 0.35, "specialties": ["referral"]},
+        {"rep_id": "bruno", "capacity": 2, "historical_close_rate": 0.25, "specialties": ["paid_ads"]},
+    ],
+    "specialty_bonus": 1.2,
+}
+
+
 class MatchRequest(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False, json_schema_extra={"examples": [EJEMPLO_MATCH]})
+
     leads: list[LeadFeatures] = Field(..., min_length=1, max_length=MAX_LEADS)
     reps: list[SalesRep] = Field(..., min_length=1, max_length=MAX_REPS)
     specialty_bonus: float = Field(

@@ -132,8 +132,18 @@ def optimize_price(
         # stock: bajar más no vende una unidad extra y solo resigna ganancia.
         price = low
         if stock is not None:
-            price_selling_all_stock = math.exp((math.log(stock) - elasticity.intercept) / elasticity.slope)
-            price = min(max(price_selling_all_stock, low), high)
+            # Se acota en escala logarítmica ANTES de exponenciar: con una pendiente casi
+            # nula el exponente puede ser de decenas de miles y math.exp desborda
+            # (OverflowError -> 500), aunque el resultado igual iba a quedar recortado a
+            # [low, high]. low > 0 siempre (es al menos el piso de margen sobre un costo > 0).
+            log_price_selling_all_stock = (math.log(stock) - elasticity.intercept) / elasticity.slope
+            # En los extremos se usa low/high exactos: exp(log(x)) puede correrse un ulp.
+            if log_price_selling_all_stock <= math.log(low):
+                price = low
+            elif log_price_selling_all_stock >= math.log(high):
+                price = high
+            else:
+                price = math.exp(log_price_selling_all_stock)
     else:
 
         def profit(p: float) -> float:

@@ -104,7 +104,7 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <tr><td><strong>SmartRoute</strong></td><td>Plans deliveries for a fleet</td><td>Depot, stops with time windows and vehicles, on every request</td></tr>
 <tr><td><strong>LeadMatch</strong></td><td>Assigns each lead to the best-suited sales rep</td><td>Leads and sales reps; optionally, a history to train your own model</td></tr>
 </table></div>
-<p>The examples use <code>http://localhost:8000</code>: replace it with the address where the API is installed. The full reference for every field is at <a href="/docs">/docs</a>.</p>
+<p>The examples use <code>http://localhost:8000</code>: replace it with the address where the API is installed. The full reference for every field is at <a href="/docs">/docs</a>, with a ready-to-try example request for each product. To try it from the browser without typing commands, open the test panel at <a href="/dashboard">/dashboard</a>.</p>
 </section>
 
 <section id="start"><h2>2. Getting started</h2>
@@ -235,6 +235,7 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <pre><code>curl http://localhost:8000/api/v1/lead-match/models -H "X-API-Key: YOUR_KEY"</code></pre>
 <p>To make a version current, whether an earlier one or one that training did not promote:</p>
 <pre><code>curl -X POST http://localhost:8000/api/v1/lead-match/models/{version_id}/promote -H "X-API-Key: YOUR_KEY"</code></pre>
+<p>The last 20 versions are kept. Older ones are deleted when training, except the current one.</p>
 </section>
 
 <section id="datasets"><h2>8. Managing datasets</h2>
@@ -247,6 +248,7 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <tr><td>Mark as current</td><td><code>POST /api/v1/datasets/lead_match/{id}/activate</code></td><td>For information only: training always takes a <code>dataset_id</code>.</td></tr>
 <tr><td>Delete</td><td><code>DELETE /api/v1/datasets/lead_match/{id}</code></td><td>Deletes the file and the record, permanently. Models already trained are not affected.</td></tr>
 </table></div>
+<p>Each company can have up to 50 datasets and 500 MB in total. When you reach the limit, delete the ones you no longer use or replace an existing one.</p>
 </section>
 
 <section id="limits"><h2>9. Limits and errors</h2>
@@ -265,9 +267,9 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <tr><td>400</td><td>The file is invalid or does not look like a leads dataset</td><td>Check the format and columns</td></tr>
 <tr><td>401</td><td>The key is missing or invalid</td><td>Check the <code>X-API-Key</code> header</td></tr>
 <tr><td>404</td><td>The dataset does not exist or belongs to another company</td><td>Check the <code>id</code></td></tr>
-<tr><td>409</td><td>The email is already registered</td><td>Use the existing key</td></tr>
+<tr><td>409</td><td>The email is already registered, the dataset limit was reached, or a dataset's file is no longer on the server</td><td>Use the existing key, delete datasets you no longer use, or upload the file again with <code>PUT</code></td></tr>
 <tr><td>413</td><td>The file or request is too large</td><td>Reduce or split it</td></tr>
-<tr><td>422</td><td>Data is missing, badly formatted, or the request exceeds a cap</td><td>The response detail names the field or column</td></tr>
+<tr><td>422</td><td>Data is missing, badly formatted (for example, <code>Infinity</code> or <code>NaN</code> in a number), or the request exceeds a cap</td><td>The response detail names the field or column</td></tr>
 <tr><td>429</td><td>A request limit was exceeded</td><td>Wait and retry</td></tr>
 </table></div>
 </section>
@@ -292,7 +294,8 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 </ul>
 <h3>Account</h3>
 <ul>
-<li>Sign-up does not verify the email, and the 409 error reveals whether an email is already registered.</li>
+<li>Sign-up does not verify the email, and the 409 error reveals whether an email is already registered. The email is case-insensitive: it is stored in lowercase.</li>
+<li>The model history keeps the last 20 versions per company, and dataset storage is limited to 50 files and 500 MB per company.</li>
 </ul>
 </section>
 
@@ -303,9 +306,10 @@ cp .env.example .env
 alembic upgrade head
 uvicorn app.main:app</code></pre>
 <ul>
-<li><strong>Existing database:</strong> back it up and run <code>alembic upgrade head</code> before starting the new version. Keys already issued keep working, but that migration cannot be reverted.</li>
+<li><strong>Existing database:</strong> back it up and run <code>alembic upgrade head</code> before starting the new version. Keys already issued keep working, but that migration cannot be reverted. If two companies share an email (case-insensitive), the migration stops without changes and lists the duplicates.</li>
 <li><strong>Behind a proxy or PaaS:</strong> set <code>TRUSTED_PROXY_HOPS</code> (see <code>.env.example</code>). Otherwise, all clients share the per-IP limits.</li>
 <li><strong>Files:</strong> datasets and models are stored in <code>storage/</code>. On a PaaS, mount a persistent volume there or they will be lost on redeploy.</li>
+<li><strong>Quotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> and <code>MAX_MODEL_VERSIONS</code> change the per-company limits.</li>
 <li><strong>Multiple instances:</strong> limit counters live in each process's memory. Sharing them requires common storage such as Redis.</li>
 </ul>
 </section>

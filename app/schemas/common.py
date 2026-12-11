@@ -2,7 +2,7 @@
 
 import datetime as dt
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models.dataset import CaseType, DatasetStatus
 
@@ -10,6 +10,13 @@ from app.models.dataset import CaseType, DatasetStatus
 class CompanyCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     contact_email: EmailStr
+
+    @field_validator("contact_email")
+    @classmethod
+    def _email_en_minusculas(cls, v: str) -> str:
+        # EmailStr solo pasa a minúsculas el dominio: "DEMO@x.com" y "demo@x.com" pasaban
+        # el chequeo de duplicado como dos empresas distintas.
+        return v.strip().lower()
 
 
 class CompanyOut(BaseModel):

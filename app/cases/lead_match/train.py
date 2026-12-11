@@ -176,5 +176,7 @@ def train_for_company(
     promoted, reason = _decide_promotion(new_auc, current_auc)
     if promoted:
         model_registry.promote(settings.MODELS_DIR, company_id, CASE, version_id)
+    # Cada /train deja una versión en disco: sin poda, el historial crece sin límite.
+    model_registry.prune_versions(settings.MODELS_DIR, company_id, CASE, keep=settings.MAX_MODEL_VERSIONS)
 
     return version_id, metrics, promoted, reason
