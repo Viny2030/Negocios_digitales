@@ -42,6 +42,35 @@ def _borrar_archivos_de_datasets():
         os.remove(path)
 
 
+# ---------------------------------------- URL de PostgreSQL
+
+
+@pytest.mark.parametrize(
+    ("url", "esperada"),
+    [
+        ("postgres://u:p@h:5432/db", "postgresql+psycopg2://u:p@h:5432/db"),
+        ("postgresql://u:p@h:5432/db", "postgresql+psycopg2://u:p@h:5432/db"),
+        ("postgresql+psycopg://u:p@h/db", "postgresql+psycopg://u:p@h/db"),
+        ("sqlite:///./x.db", "sqlite:///./x.db"),
+    ],
+)
+def test_la_url_de_postgres_usa_el_driver_instalado(url, esperada):
+    """SQLAlchemy 2.1 eligió psycopg (v3) como driver por defecto de postgresql://, que no
+    está instalado: la API y Alembic no arrancaban contra PostgreSQL."""
+    from config import Settings
+
+    assert Settings(DATABASE_URL=url).DATABASE_URL == esperada
+
+
+def test_la_url_resultante_carga_un_driver_instalado():
+    from sqlalchemy import create_engine
+
+    from config import Settings
+
+    url = Settings(DATABASE_URL="postgresql://u:p@localhost:1/db").DATABASE_URL
+    create_engine(url)  # importa el driver sin conectarse; falla si no está instalado
+
+
 # ---------------------------------------- Infinity / NaN en la entrada
 
 

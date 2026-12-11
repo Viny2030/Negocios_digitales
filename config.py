@@ -29,8 +29,13 @@ class Settings(BaseSettings):
     def _normalizar_esquema_postgres(cls, v: str) -> str:
         # Algunos proveedores (Heroku, a veces Railway) entregan "postgres://...", que
         # SQLAlchemy 2.x ya no acepta como alias de "postgresql://".
-        if v.startswith("postgres://"):
-            return "postgresql://" + v[len("postgres://") :]
+        # Además, sin driver explícito SQLAlchemy elige uno por defecto, y desde 2.1 ese
+        # default es psycopg (v3), no el psycopg2 que instala requirements.txt: la API no
+        # arrancaba con un "postgresql://..." común. Se fija psycopg2; una URL que ya
+        # nombra su driver ("postgresql+algo://") se respeta tal cual.
+        for scheme in ("postgres://", "postgresql://"):
+            if v.startswith(scheme):
+                return "postgresql+psycopg2://" + v[len(scheme) :]
         return v
 
     # Carpeta donde se guardan los datasets subidos por cada empresa
