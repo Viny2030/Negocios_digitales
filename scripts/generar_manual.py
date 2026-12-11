@@ -586,7 +586,7 @@ BODY_ES = """
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
 <tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000</td></tr>
 <tr><td>SmartRoute</td><td>100 paradas y 100 vehículos</td></tr>
-<tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo</td></tr>
+<tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo; <code>time_on_site_minutes</code> hasta 10.080 (una semana) y <code>company_size</code> hasta 10.000.000</td></tr>
 </table></div>
 <div class="table"><table>
 <tr><th>Código</th><th>Qué pasó</th><th>Qué hacer</th></tr>
@@ -820,7 +820,7 @@ BODY_EN = """
 <tr><td>Size</td><td>25 MB per file and 10 MB per JSON request</td></tr>
 <tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; prices and costs between 0.0001 and 1,000,000,000</td></tr>
 <tr><td>SmartRoute</td><td>100 stops and 100 vehicles</td></tr>
-<tr><td>LeadMatch</td><td>1,000 leads, 200 sales reps and 2,000,000 lead-by-slot combinations</td></tr>
+<tr><td>LeadMatch</td><td>1,000 leads, 200 sales reps and 2,000,000 lead-by-slot combinations; <code>time_on_site_minutes</code> up to 10,080 (one week) and <code>company_size</code> up to 10,000,000</td></tr>
 </table></div>
 <div class="table"><table>
 <tr><th>Code</th><th>What happened</th><th>What to do</th></tr>

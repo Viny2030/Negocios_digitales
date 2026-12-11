@@ -22,14 +22,23 @@ MAX_LEADS = 1000
 MAX_REPS = 200
 MAX_MATCH_CELLS = 2_000_000
 
+# Techos de las features. Sin ellos, valores sin sentido (company_size cerca de 2**63)
+# desbordaban el producto de la regresión logística: no rompía nada (la probabilidad
+# quedaba en 0 o 1), pero era una respuesta sin fundamento. Una semana de sesión y 10
+# millones de empleados dejan margen de sobra (las empresas más grandes rondan 2,3 M).
+MAX_TIME_ON_SITE_MINUTES = 7 * 24 * 60
+MAX_COMPANY_SIZE = 10_000_000
+
 
 class LeadFeatures(BaseModel):
     model_config = _SOLO_NUMEROS_FINITOS
 
     lead_id: str
     origin: str = Field(..., description="Canal de origen del lead, ej. 'paid_ads', 'organic', 'referral'")
-    time_on_site_minutes: float = Field(..., ge=0)
-    company_size: int = Field(..., ge=0, description="Cantidad de empleados de la empresa del lead")
+    time_on_site_minutes: float = Field(..., ge=0, le=MAX_TIME_ON_SITE_MINUTES)
+    company_size: int = Field(
+        ..., ge=0, le=MAX_COMPANY_SIZE, description="Cantidad de empleados de la empresa del lead"
+    )
 
 
 class SalesRep(BaseModel):
