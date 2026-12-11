@@ -581,10 +581,10 @@ BODY_ES = """
 <div class="table"><table>
 <tr><th>Límite</th><th>Valor</th></tr>
 <tr><td>Pedidos por empresa</td><td>120 por minuto; <code>/train</code>, 5; subir o reemplazar datasets, 10</td></tr>
-<tr><td>Pedidos por IP</td><td>600 por minuto</td></tr>
+<tr><td>Pedidos por IP</td><td>600 por minuto. <code>/health</code> no cuenta, para que un monitor pueda consultarla seguido</td></tr>
 <tr><td>Altas y cambios de clave por IP</td><td>10 por hora cada uno</td></tr>
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
-<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto</td></tr>
+<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000</td></tr>
 <tr><td>SmartRoute</td><td>100 paradas y 100 vehículos</td></tr>
 <tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo</td></tr>
 </table></div>
@@ -815,10 +815,10 @@ BODY_EN = """
 <div class="table"><table>
 <tr><th>Limit</th><th>Value</th></tr>
 <tr><td>Requests per company</td><td>120 per minute; <code>/train</code>, 5; uploading or replacing datasets, 10</td></tr>
-<tr><td>Requests per IP</td><td>600 per minute</td></tr>
+<tr><td>Requests per IP</td><td>600 per minute. <code>/health</code> does not count, so a monitor can poll it often</td></tr>
 <tr><td>Sign-ups and key changes per IP</td><td>10 per hour each</td></tr>
 <tr><td>Size</td><td>25 MB per file and 10 MB per JSON request</td></tr>
-<tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product</td></tr>
+<tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; prices and costs between 0.0001 and 1,000,000,000</td></tr>
 <tr><td>SmartRoute</td><td>100 stops and 100 vehicles</td></tr>
 <tr><td>LeadMatch</td><td>1,000 leads, 200 sales reps and 2,000,000 lead-by-slot combinations</td></tr>
 </table></div>

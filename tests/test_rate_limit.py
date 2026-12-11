@@ -66,3 +66,39 @@ def test_rate_limit_aisla_por_empresa():
 
     # La empresa B, en la misma ruta, arranca su propio contador en cero
     assert _client.get("/ping", headers={"X-API-Key": "pk_test_empresa_rl_B"}).status_code == 200
+
+
+# ---------------------------------------- Techo global (GlobalRateLimitMiddleware)
+
+
+def _app_con_techo_global():
+    from rate_limit import GlobalRateLimitMiddleware
+
+    app = FastAPI()
+    app.add_middleware(GlobalRateLimitMiddleware, ip_limit="3/minute", default_limit="3/minute")
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    @app.get("/otra")
+    def otra():
+        return {"ok": True}
+
+    return TestClient(app)
+
+
+def test_health_no_cuenta_para_el_techo_por_ip():
+    """Un monitor que consulta /health seguido no gasta el cupo de su IP ni ve 429."""
+    client = _app_con_techo_global()
+    assert all(client.get("/health").status_code == 200 for _ in range(10))
+    assert [client.get("/otra").status_code for _ in range(4)] == [200, 200, 200, 429]
+
+
+def test_las_demas_rutas_siguen_limitadas_aunque_se_llame_a_health():
+    client = _app_con_techo_global()
+    codes = []
+    for _ in range(4):
+        client.get("/health")
+        codes.append(client.get("/otra").status_code)
+    assert codes == [200, 200, 200, 429]

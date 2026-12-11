@@ -425,3 +425,34 @@ def test_un_csv_mal_formado_sigue_explicando_el_problema(client, headers):
     )
     assert resp.status_code == 400
     assert "line 3" in resp.json()["detail"]
+
+
+# ---------------------------------------- Encontrados por las pruebas de propiedades
+
+
+@pytest.mark.parametrize("campo", ["base_cost", "current_price", "competitor_price"])
+@pytest.mark.parametrize("valor", [5e-324, 0.00009, 1.7e308, 1_000_000_001])
+def test_precios_fuera_de_rango_dan_422(client, headers, campo, valor):
+    """Cerca del máximo de un float el techo de variación daba infinito (scipy -> 500), y con
+    costos subnormales los márgenes salían infinitos en la respuesta."""
+    sku = {"sku_id": "a", "base_cost": 100, "current_price": 150, "stock": 10, campo: valor}
+    resp = client.post("/api/v1/dynamic-pricing/price", headers=headers, json={"skus": [sku]})
+    assert resp.status_code == 422, resp.text
+
+
+def test_precios_en_los_extremos_del_rango_responden_200(client, headers):
+    for costo, precio in [(0.0001, 0.0001), (1e9, 1e9)]:
+        sku = {"sku_id": "a", "base_cost": costo, "current_price": precio, "stock": 10}
+        resp = client.post("/api/v1/dynamic-pricing/price", headers=headers, json={"skus": [sku]})
+        assert resp.status_code == 200, resp.text
+
+
+def test_el_redondeo_no_deja_el_precio_debajo_del_margen_minimo():
+    """Piso de margen 0.03125: round() daba 0.0312 y violaba el margen mínimo."""
+    from app.cases.dynamic_pricing.schemas import SkuPricingRequest
+    from app.cases.dynamic_pricing.service import _price_sku
+
+    sku = SkuPricingRequest(sku_id="a", base_cost=0.025, current_price=0.03, stock=5, min_margin_pct=0.25)
+    resultado = _price_sku(sku, PricingObjective.margin)
+    assert resultado.recommended_price >= 0.025 * 1.25
+    assert resultado.recommended_price == 0.0313

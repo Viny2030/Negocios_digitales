@@ -55,8 +55,17 @@ def rate_limit_key(request: Request) -> str:
 limiter = Limiter(key_func=rate_limit_key)
 
 
+# Rutas que no cuentan para las capas 1 y 2. /health la consulta seguido un monitor
+# externo o el balanceador: si contara, gastaría el cupo de su IP y, al llegar al techo,
+# el monitor vería un 429 y daría la API por caída. Es barata (no toca la base). El resto
+# de las rutas sin key (manual, docs, panel) siguen limitadas: el techo por IP es lo
+# único que las protege.
+EXEMPT_PATHS = frozenset({"/health"})
+
+
 class GlobalRateLimitMiddleware:
-    """Aplica el techo por IP y el límite por defecto a todos los pedidos."""
+    """Aplica el techo por IP y el límite por defecto a todos los pedidos, salvo a
+    EXEMPT_PATHS."""
 
     def __init__(self, app: ASGIApp, ip_limit: str | None = None, default_limit: str | None = None) -> None:
         self.app = app
@@ -64,7 +73,7 @@ class GlobalRateLimitMiddleware:
         self.default_limit = parse(default_limit or settings.DEFAULT_RATE_LIMIT)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or not limiter.enabled:
+        if scope["type"] != "http" or not limiter.enabled or scope["path"] in EXEMPT_PATHS:
             await self.app(scope, receive, send)
             return
 
