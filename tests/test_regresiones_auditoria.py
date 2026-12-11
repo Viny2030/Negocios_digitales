@@ -480,3 +480,41 @@ def test_features_de_lead_en_el_techo_responden_200(client, headers):
         json={"leads": [lead], "reps": [{"rep_id": "r", "capacity": 1}]},
     )
     assert resp.status_code == 200, resp.text
+
+
+# ---------------------------------------- Mismos topes en el CSV de entrenamiento
+
+
+def _csv_con(fila_rara: str) -> str:
+    """CSV entrenable (señal clara) con una fila distinta al final."""
+    filas = "".join(f"ads,{i % 40},{i * 3 + 1},{int(i % 40 > 20)}\n" for i in range(80))
+    return HEADER + filas + fila_rara
+
+
+def _entrenar(client, headers, csv_text):
+    dataset = _upload(client, headers, csv_text)
+    return client.post("/api/v1/lead-match/train", headers=headers, json={"dataset_id": dataset["id"]})
+
+
+@pytest.mark.parametrize(
+    ("fila", "columna"),
+    [
+        ("ads,10080.5,10,1\n", "time_on_site_minutes"),
+        ("ads,-1,10,1\n", "time_on_site_minutes"),
+        ("ads,5,10000001,1\n", "company_size"),
+        ("ads,5,-3,1\n", "company_size"),
+        ("ads,5,9223372036854775807,1\n", "company_size"),
+    ],
+)
+def test_entrenar_con_valores_fuera_de_rango_da_422_con_la_columna(client, headers, fila, columna):
+    """/match rechaza esos valores: el modelo no debe aprender de datos que nunca va a recibir."""
+    resp = _entrenar(client, headers, _csv_con(fila))
+    assert resp.status_code == 422, resp.text
+    detalle = resp.json()["detail"]
+    assert columna in detalle
+    assert "fuera de rango" in detalle
+
+
+def test_entrenar_con_valores_en_el_limite_funciona(client, headers):
+    resp = _entrenar(client, headers, _csv_con("ads,10080,10000000,1\nads,0,0,0\n"))
+    assert resp.status_code == 200, resp.text

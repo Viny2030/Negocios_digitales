@@ -26,6 +26,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
 import model_registry
+from app.cases.lead_match.schemas import MAX_COMPANY_SIZE, MAX_TIME_ON_SITE_MINUTES
 from app.services.dataset_ingestion import read_dataset_csv
 from config import get_settings
 
@@ -34,6 +35,13 @@ CASE = "lead_match"
 
 FEATURE_COLUMNS = ["origin", "time_on_site_minutes", "company_size"]
 NUMERIC_COLUMNS = ["time_on_site_minutes", "company_size"]
+# Mismos rangos que acepta /match (ver LeadFeatures en schemas.py): un modelo entrenado con
+# valores que /match nunca le va a mandar aprende de datos que no representan pedidos reales,
+# y los valores extremos desbordaban la regresión logística.
+NUMERIC_RANGES = {
+    "time_on_site_minutes": (0, MAX_TIME_ON_SITE_MINUTES),
+    "company_size": (0, MAX_COMPANY_SIZE),
+}
 TARGET_COLUMN = "converted"
 
 _POSITIVE_VALUES = {"1", "1.0", "true", "si", "sí", "s", "yes", "y"}
@@ -87,6 +95,13 @@ def _to_numeric(series: pd.Series, column: str) -> pd.Series:
     if not invalid.empty:
         raise InsufficientTrainingDataError(
             f"La columna '{column}' debe ser numérica. Valores no reconocidos: {_examples(invalid)}."
+        )
+    low, high = NUMERIC_RANGES[column]
+    out_of_range = series[(converted < low) | (converted > high)]
+    if not out_of_range.empty:
+        raise InsufficientTrainingDataError(
+            f"La columna '{column}' debe estar entre {low} y {high}. "
+            f"Valores fuera de rango: {_examples(out_of_range)}."
         )
     return converted
 
