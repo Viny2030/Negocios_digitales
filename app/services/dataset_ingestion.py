@@ -67,6 +67,60 @@ class DatasetTooLargeError(ValueError):
     """El archivo supera settings.MAX_UPLOAD_BYTES."""
 
 
+class DatasetQuotaError(Exception):
+    """La empresa llegó a su tope de datasets o de espacio (ver MAX_DATASETS_PER_COMPANY y
+    MAX_DATASET_STORAGE_BYTES_PER_COMPANY en config.py)."""
+
+
+def _company_storage_bytes(db: Session, company_id: int, exclude_id: int | None = None) -> int:
+    """Bytes en disco de los datasets de la empresa (los archivos que faltan no cuentan)."""
+    query = db.query(Dataset.file_path).filter(Dataset.company_id == company_id)
+    if exclude_id is not None:
+        query = query.filter(Dataset.id != exclude_id)
+    return sum(os.path.getsize(path) for (path,) in query.all() if os.path.isfile(path))
+
+
+def _check_storage_quota(db: Session, company_id: int, new_bytes: int, exclude_id: int | None = None) -> None:
+    limit = settings.MAX_DATASET_STORAGE_BYTES_PER_COMPANY
+    if _company_storage_bytes(db, company_id, exclude_id) + new_bytes > limit:
+        raise DatasetQuotaError(
+            f"Se alcanzó el espacio máximo para datasets de la empresa ({limit // (1024 * 1024)} MB). "
+            "Borrá datasets que ya no uses (DELETE /api/v1/datasets/{case}/{dataset_id})."
+        )
+
+
+def _check_dataset_count_quota(db: Session, company_id: int) -> None:
+    limit = settings.MAX_DATASETS_PER_COMPANY
+    if db.query(Dataset).filter(Dataset.company_id == company_id).count() >= limit:
+        raise DatasetQuotaError(
+            f"Se alcanzó el máximo de {limit} datasets por empresa. Borrá los que ya no uses "
+            "(DELETE /api/v1/datasets/{case}/{dataset_id}) o reemplazá uno existente con PUT."
+        )
+
+
+class DatasetFileMissingError(Exception):
+    """El dataset está registrado en la DB pero su archivo ya no está en disco (por
+    ejemplo, se perdió el volumen de storage/ en un redespliegue)."""
+
+
+DATASET_FILE_MISSING_DETAIL = (
+    "El archivo de este dataset ya no está en el servidor. Volvé a subirlo con "
+    "PUT /api/v1/datasets/{case}/{dataset_id} (conserva el mismo id) o subí uno nuevo."
+)
+
+
+def ensure_dataset_file(dataset: Dataset) -> None:
+    """Falla con DatasetFileMissingError si el archivo del dataset no existe. Sin este
+    chequeo, preview y /train terminaban en un 500 con FileNotFoundError."""
+    if not os.path.isfile(dataset.file_path):
+        raise DatasetFileMissingError(DATASET_FILE_MISSING_DETAIL)
+
+
+# Errores de lectura cuyo mensaje describe el contenido del archivo que mandó el propio
+# cliente (ej. "Expected 6 fields in line 3, saw 7"): se le pueden mostrar tal cual.
+CSV_PARSE_ERRORS = (pd.errors.ParserError, pd.errors.EmptyDataError, csv.Error, UnicodeDecodeError)
+
+
 def safe_filename(filename: str) -> str:
     """Deja solo el nombre del archivo, sin rutas ni caracteres problemáticos. El nombre
     lo manda el cliente y termina formando parte de una ruta en disco: sin esto, en
@@ -253,6 +307,11 @@ def ingest_dataset(
                 existing = activate_dataset(db, existing)
             return existing, False
 
+        # Después del chequeo de contenido repetido: re-subir un archivo idéntico no ocupa
+        # lugar nuevo, así que no tiene que chocar con la cuota.
+        _check_dataset_count_quota(db, company_id)
+        _check_storage_quota(db, company_id, os.path.getsize(tmp_path))
+
         columns_schema = infer_columns_schema(tmp_path)
         stored_name = f"{uuid.uuid4().hex}_{filename}"
         dest_path = os.path.join(company_dir, stored_name)
@@ -294,10 +353,15 @@ def replace_dataset(db: Session, dataset: Dataset, filename: str, file_obj, acti
     _validate_expected_columns(dataset.case, _peek_header_columns(file_obj))
 
     company_dir = os.path.dirname(dataset.file_path)
+    # Si se perdió storage/, la carpeta tampoco existe: recrearla permite que este PUT
+    # sea justamente la forma de recuperar un dataset cuyo archivo falta.
+    os.makedirs(company_dir, exist_ok=True)
     tmp_fd, tmp_path = tempfile.mkstemp(dir=company_dir, prefix=".upload_")
     os.close(tmp_fd)
     try:
         content_hash, row_count = _stream_to_path(file_obj, tmp_path)
+        # El archivo que se reemplaza no cuenta: se va a pisar con el nuevo.
+        _check_storage_quota(db, dataset.company_id, os.path.getsize(tmp_path), exclude_id=dataset.id)
         columns_schema = infer_columns_schema(tmp_path)
         os.replace(tmp_path, dataset.file_path)  # sobreescribe atómicamente el archivo existente
     except BaseException:

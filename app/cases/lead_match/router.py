@@ -15,6 +15,7 @@ from app.cases.lead_match.service import invalidate_scorer_cache, match
 from app.cases.lead_match.train import CASE, InsufficientTrainingDataError, train_for_company
 from app.models.company import Company
 from app.models.dataset import CaseType, Dataset
+from app.services.dataset_ingestion import DatasetFileMissingError, ensure_dataset_file
 from config import get_settings
 from database import get_db
 from rate_limit import limiter
@@ -70,6 +71,10 @@ def train_endpoint(
     )
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset no encontrado")
+    try:
+        ensure_dataset_file(dataset)
+    except DatasetFileMissingError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     try:
         version_id, metrics, promoted, reason = train_for_company(company.id, dataset.file_path, dataset.id)

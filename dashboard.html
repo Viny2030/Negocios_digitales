@@ -29,7 +29,7 @@
     <div class="flex items-center justify-between flex-wrap gap-2">
       <div>
         <h1 class="text-xl font-bold text-blue-300">Panel de Pruebas — DynamicPricing · SmartRoute · LeadMatch</h1>
-        <p class="text-sm text-gray-400">Prueba manual contra <code id="baseUrlLabel"></code> (se auto-configura leyendo <code>/openapi.json</code>).</p>
+        <p class="text-sm text-gray-400">Prueba manual contra <code id="baseUrlLabel"></code> (los formularios se arman leyendo <code>/openapi.json</code>).</p>
       </div>
       <div id="healthDot" class="flex items-center gap-2 text-sm">
         <span class="w-3 h-3 rounded-full bg-gray-600 inline-block" id="healthCircle"></span>
@@ -44,13 +44,15 @@
       </button>
       <div id="helpBody" class="hidden px-4 pb-3 text-sm text-gray-400 space-y-2 border-t border-gray-800 pt-2">
         <p>Esta plataforma tiene <strong class="text-gray-200">3 productos</strong>, cada empresa cliente con su propia API key. <strong class="text-blue-300">DynamicPricing</strong> y <strong class="text-purple-300">SmartRoute</strong> son stateless: cada request se resuelve de punta a punta con los datos que trae (optimización matemática, sin modelo que entrenar). <strong class="text-green-300">LeadMatch</strong> sí entrena un clasificador por empresa a partir de un dataset subido; mientras no haya uno entrenado, usa una heurística de respaldo.</p>
-        <p><strong class="text-gray-200">Pasos:</strong> 1) Pedí tu API key al equipo (identifica tu empresa). 2) Pegala arriba y tocá "Conectar y cargar API" — esto lee la documentación técnica de la API y arma los formularios automáticamente. 3) Elegí la pestaña del producto que querés probar. 4) Para LeadMatch, además de <em>Probar</em> tenés <em>Entrenar</em> y <em>Datasets</em> para subir tu histórico de leads.</p>
+        <p><strong class="text-gray-200">Pasos:</strong> 1) Conseguí tu API key: registrá tu empresa con <code>POST /api/v1/companies</code> (ver el <a class="underline" href="/manual">manual</a>) o pedísela a quien administra la plataforma. 2) Pegala arriba y tocá "Conectar y cargar API" — esto lee la documentación técnica de la API y arma los formularios automáticamente. 3) Elegí la pestaña del producto que querés probar. 4) Para LeadMatch, además de <em>Probar</em> tenés <em>Entrenar</em> y <em>Datasets</em> para subir tu histórico de leads.</p>
         <p><strong class="text-gray-200">Cómo leer una respuesta:</strong> los campos JSON siguen el schema documentado en <code>/docs</code>. En LeadMatch, <code>used_default_scoring: true</code> indica que todavía no hay modelo entrenado para esa empresa y se usó la heurística de respaldo.</p>
       </div>
     </div>
 
     <div class="mt-4">
-      <label class="text-xs font-semibold text-gray-400">X-API-Key (company)</label>
+      <label for="baseUrl" class="text-xs font-semibold text-gray-400">URL de la API</label>
+      <input id="baseUrl" type="url" autocomplete="off" placeholder="http://127.0.0.1:8000" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded px-2 py-1.5 text-sm mb-3">
+      <label for="apiKey" class="text-xs font-semibold text-gray-400">X-API-Key (company)</label>
       <div class="flex gap-2">
         <input id="apiKey" type="password" autocomplete="off" placeholder="pk_..." class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded px-2 py-1.5 text-sm">
         <button type="button" onclick="toggleApiKeyVisibility()" id="apiKeyToggle" title="Mostrar/ocultar" class="flex-shrink-0 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-sm px-3 rounded">👁</button>
@@ -70,14 +72,17 @@
   </div>
 
   <p class="text-xs text-gray-500 mt-4 text-center">
-    Si abriste este archivo con doble-click (file://) y el fetch falla por CORS, serví la carpeta con
+    La forma más simple de usar este panel es abrirlo desde la propia API, en <code>/dashboard</code>.
+    Si lo abrís como archivo (file://) y el fetch falla por CORS, serví la carpeta con
     <code>python -m http.server 8080</code> y abrí <code>http://localhost:8080/dashboard.html</code>.
   </p>
 </div>
 
 <script>
 let SPEC = null;
-const DEFAULT_BASE_URL = "http://127.0.0.1:8000";
+// Servido por la propia API (/dashboard): usa ese mismo origen. Abierto aparte
+// (file:// o http.server), cae a la API local por defecto. Se puede cambiar en pantalla.
+const DEFAULT_BASE_URL = /\/dashboard\/?$/.test(location.pathname) ? location.origin : "http://127.0.0.1:8000";
 
 // Colores diferenciales por producto: azul / purplea / verde. `light`/`text` están
 // pensados para el fondo oscuro del panel (franja translúcida + texto claro), no
@@ -96,7 +101,16 @@ const CASES = [
 let activeTab = "pricing";
 let activeSubtab = {}; // per case
 
-function baseUrl() { return DEFAULT_BASE_URL; }
+function baseUrl() {
+  const value = document.getElementById("baseUrl").value.trim().replace(/\/+$/, "");
+  return value || DEFAULT_BASE_URL;
+}
+// Todo texto que no armamos nosotros (respuestas, mensajes de error) pasa por acá antes
+// de ir a innerHTML: así una respuesta con HTML no se ejecuta en la página, donde además
+// está la API key.
+function escapeHtml(text) {
+  return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
 function apiKey() { return document.getElementById("apiKey").value.trim(); }
 function toggleApiKeyVisibility() {
   const input = document.getElementById("apiKey");
@@ -142,11 +156,14 @@ function toggleHelp() {
 
 function saveConfig() {
   localStorage.setItem("pp_apiKey", apiKey());
+  localStorage.setItem("pp_baseUrl", document.getElementById("baseUrl").value.trim());
+  document.getElementById("baseUrlLabel").textContent = baseUrl();
 }
 function loadConfig() {
   const k = localStorage.getItem("pp_apiKey");
   if (k) document.getElementById("apiKey").value = k;
-  document.getElementById("baseUrlLabel").textContent = DEFAULT_BASE_URL;
+  document.getElementById("baseUrl").value = localStorage.getItem("pp_baseUrl") || DEFAULT_BASE_URL;
+  document.getElementById("baseUrlLabel").textContent = baseUrl();
 }
 
 async function checkHealth() {
@@ -182,6 +199,7 @@ function exampleFromSchema(schema, depth) {
   if (schema.$ref) return exampleFromSchema(resolveRef(schema.$ref), depth + 1);
   if (schema.default !== undefined) return schema.default;
   if (schema.example !== undefined) return schema.example;
+  if (Array.isArray(schema.examples) && schema.examples.length) return schema.examples[0];
   if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum[0];
   if (schema.allOf) return exampleFromSchema(schema.allOf[0], depth + 1);
   if (schema.anyOf) return exampleFromSchema(schema.anyOf.find(s => !s.$ref || resolveRef(s.$ref).type !== "null") || schema.anyOf[0], depth + 1);
@@ -235,7 +253,7 @@ async function init() {
     buildTabs();
     checkHealth();
   } catch (e) {
-    status.textContent = "Error cargando la API: " + e.message + " (revisá CORS / que uvicorn esté corriendo)";
+    status.textContent = "Error cargando la API: " + e.message + " (revisá la URL de la API, CORS y que uvicorn esté corriendo)";
   }
 }
 
@@ -362,7 +380,7 @@ async function sendInfer(caseKey) {
     statusEl.innerHTML = `<span class="${res.ok ? 'text-green-400' : 'text-red-400'} text-sm font-medium">HTTP ${res.status} · ${ms} ms</span>`;
     respEl.innerHTML = syntaxHighlight(data, caseDef.color);
   } catch (e) {
-    statusEl.innerHTML = '<span class="text-red-400 text-sm">Error de red: ' + e.message + '</span>';
+    statusEl.innerHTML = '<span class="text-red-400 text-sm">Error de red: ' + escapeHtml(e.message) + '</span>';
   }
 }
 
@@ -403,7 +421,7 @@ async function sendTrain(caseKey) {
     statusEl.innerHTML = `<span class="${res.ok ? 'text-green-400' : 'text-red-400'} text-sm font-medium">HTTP ${res.status} · ${ms} s</span>`;
     respEl.innerHTML = syntaxHighlight(data, caseDef.color);
   } catch (e) {
-    statusEl.innerHTML = '<span class="text-red-400 text-sm">Error de red: ' + e.message + '</span>';
+    statusEl.innerHTML = '<span class="text-red-400 text-sm">Error de red: ' + escapeHtml(e.message) + '</span>';
   }
 }
 
@@ -456,6 +474,7 @@ async function uploadDataset(caseKey, caseTypeValue) {
   if (!fileInput.files.length) { statusEl.textContent = "Elegí un archivo primero."; return; }
   const fd = new FormData();
   fd.append("file", fileInput.files[0]);
+  const caseDef = CASES.find(c => c.key === caseKey);
   statusEl.innerHTML = '<span class="spinner"></span> subiendo...';
   try {
     const res = await fetch(`${baseUrl()}/api/v1/datasets/${caseTypeValue}`, {
@@ -464,9 +483,9 @@ async function uploadDataset(caseKey, caseTypeValue) {
       body: fd
     });
     const data = await res.json().catch(() => ({}));
-    statusEl.innerHTML = `<span class="${res.ok ? 'text-green-400' : 'text-red-400'}">HTTP ${res.status}</span><pre class="text-xs mt-1">${JSON.stringify(data, null, 2)}</pre>`;
+    statusEl.innerHTML = `<span class="${res.ok ? 'text-green-400' : 'text-red-400'}">HTTP ${res.status}</span><pre class="text-xs mt-1">${syntaxHighlight(data, caseDef.color)}</pre>`;
   } catch (e) {
-    statusEl.innerHTML = '<span class="text-red-400">Error: ' + e.message + '</span>';
+    statusEl.innerHTML = '<span class="text-red-400">Error: ' + escapeHtml(e.message) + '</span>';
   }
 }
 
@@ -477,7 +496,7 @@ async function previewDataset(caseKey, caseTypeValue) {
   const el = document.getElementById("ds_list_" + caseKey);
   el.textContent = "cargando preview...";
   try {
-    const res = await fetch(`${baseUrl()}/api/v1/datasets/${caseTypeValue}/${id}/preview`, { headers: headers(false) });
+    const res = await fetch(`${baseUrl()}/api/v1/datasets/${caseTypeValue}/${encodeURIComponent(id)}/preview`, { headers: headers(false) });
     const data = await res.json().catch(() => ({}));
     el.innerHTML = `HTTP ${res.status}\n` + syntaxHighlight(data, caseDef.color);
   } catch (e) {
@@ -486,7 +505,7 @@ async function previewDataset(caseKey, caseTypeValue) {
 }
 
 loadConfig();
-buildTabs();
+init();
 </script>
 </body>
 </html>

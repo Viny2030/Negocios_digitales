@@ -240,7 +240,7 @@ def test_upload_acepta_csv_de_excel_en_espanol(client, company_api_key):
 def test_upload_acepta_csv_en_latin1(client, company_api_key):
     headers = {"X-API-Key": company_api_key}
     content = (
-        "lead_id;origin;time_on_site_minutes;company_size;rep_id;converted\n" "p-1;campaña;5;100;rep-1;1\n"
+        "lead_id;origin;time_on_site_minutes;company_size;rep_id;converted\np-1;campaña;5;100;rep-1;1\n"
     ).encode("latin-1")
     resp = client.post(
         "/api/v1/datasets/lead_match",

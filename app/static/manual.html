@@ -104,7 +104,7 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <tr><td><strong>SmartRoute</strong></td><td>Planificar el reparto de una flota</td><td>Depósito, paradas con horario y vehículos, en cada pedido</td></tr>
 <tr><td><strong>LeadMatch</strong></td><td>Asignar cada lead al vendedor más conveniente</td><td>Leads y vendedores; opcionalmente, un histórico para entrenar un modelo propio</td></tr>
 </table></div>
-<p>Los ejemplos usan <code>http://localhost:8000</code>: reemplazalo por la dirección donde esté instalada la API. La referencia completa de cada campo está en <a href="/docs">/docs</a>.</p>
+<p>Los ejemplos usan <code>http://localhost:8000</code>: reemplazalo por la dirección donde esté instalada la API. La referencia completa de cada campo está en <a href="/docs">/docs</a>, con un pedido de ejemplo listo para probar en cada producto. Para probar desde el navegador sin escribir comandos, abrí el panel de pruebas en <a href="/dashboard">/dashboard</a>.</p>
 </section>
 
 <section id="inicio"><h2>2. Primeros pasos</h2>
@@ -235,6 +235,7 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <pre><code>curl http://localhost:8000/api/v1/lead-match/models -H "X-API-Key: TU_CLAVE"</code></pre>
 <p>Para dejar vigente una versión, ya sea una anterior o una que el entrenamiento no promovió:</p>
 <pre><code>curl -X POST http://localhost:8000/api/v1/lead-match/models/{version_id}/promote -H "X-API-Key: TU_CLAVE"</code></pre>
+<p>Se conservan las últimas 20 versiones. Las más viejas se borran al entrenar, salvo la vigente.</p>
 </section>
 
 <section id="datasets"><h2>8. Administrar datasets</h2>
@@ -247,6 +248,7 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <tr><td>Marcar como vigente</td><td><code>POST /api/v1/datasets/lead_match/{id}/activate</code></td><td>Es informativo: para entrenar siempre se indica el <code>dataset_id</code>.</td></tr>
 <tr><td>Borrar</td><td><code>DELETE /api/v1/datasets/lead_match/{id}</code></td><td>Borra el archivo y el registro, sin vuelta atrás. No afecta a los modelos ya entrenados.</td></tr>
 </table></div>
+<p>Cada empresa puede tener hasta 50 datasets y 500 MB en total. Al llegar al tope, borrá los que ya no uses o reemplazá uno existente.</p>
 </section>
 
 <section id="limites"><h2>9. Límites y errores</h2>
@@ -265,9 +267,9 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <tr><td>400</td><td>El archivo no es válido o no parece un dataset de leads</td><td>Revisá el formato y las columnas</td></tr>
 <tr><td>401</td><td>Falta la clave o no es válida</td><td>Revisá el header <code>X-API-Key</code></td></tr>
 <tr><td>404</td><td>El dataset no existe o es de otra empresa</td><td>Revisá el <code>id</code></td></tr>
-<tr><td>409</td><td>El email ya está registrado</td><td>Usá la clave existente</td></tr>
+<tr><td>409</td><td>El email ya está registrado, se llegó al tope de datasets o el archivo de un dataset ya no está en el servidor</td><td>Usá la clave existente, borrá datasets que no uses o volvé a subir el archivo con <code>PUT</code></td></tr>
 <tr><td>413</td><td>El archivo o el pedido es demasiado grande</td><td>Reducilo o dividilo</td></tr>
-<tr><td>422</td><td>Faltan datos, tienen un formato incorrecto o el pedido supera un tope</td><td>El detalle de la respuesta indica el campo o la columna</td></tr>
+<tr><td>422</td><td>Faltan datos, tienen un formato incorrecto (por ejemplo, <code>Infinity</code> o <code>NaN</code> en un número) o el pedido supera un tope</td><td>El detalle de la respuesta indica el campo o la columna</td></tr>
 <tr><td>429</td><td>Se superó un límite de pedidos</td><td>Esperá y reintentá</td></tr>
 </table></div>
 </section>
@@ -292,7 +294,8 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 </ul>
 <h3>Cuenta</h3>
 <ul>
-<li>El alta no verifica el email, y el error 409 permite saber si un email ya está registrado.</li>
+<li>El alta no verifica el email, y el error 409 permite saber si un email ya está registrado. El email no distingue mayúsculas: se guarda en minúsculas.</li>
+<li>El historial de modelos guarda las últimas 20 versiones por empresa, y el espacio para datasets es de 50 archivos y 500 MB por empresa.</li>
 </ul>
 </section>
 
@@ -303,9 +306,10 @@ cp .env.example .env
 alembic upgrade head
 uvicorn app.main:app</code></pre>
 <ul>
-<li><strong>Base existente:</strong> hacé un backup y corré <code>alembic upgrade head</code> antes de arrancar la versión nueva. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir.</li>
+<li><strong>Base existente:</strong> hacé un backup y corré <code>alembic upgrade head</code> antes de arrancar la versión nueva. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir. Si dos empresas comparten email (sin distinguir mayúsculas), la migración se detiene sin cambios y lista los repetidos.</li>
 <li><strong>Detrás de un proxy o PaaS:</strong> definí <code>TRUSTED_PROXY_HOPS</code> (ver <code>.env.example</code>). Si no, todos los clientes comparten los límites por IP.</li>
 <li><strong>Archivos:</strong> los datasets y modelos se guardan en <code>storage/</code>. En un PaaS, montá ahí un volumen persistente o se perderán al redesplegar.</li>
+<li><strong>Cuotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> y <code>MAX_MODEL_VERSIONS</code> cambian los topes por empresa.</li>
 <li><strong>Varias instancias:</strong> los contadores de límites están en memoria de cada proceso. Para compartirlos hace falta un almacenamiento común, como Redis.</li>
 </ul>
 </section>

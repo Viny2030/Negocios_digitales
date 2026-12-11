@@ -333,10 +333,11 @@ Invoke-RestMethod -Method Post "$B/lead-match/train" -Headers $H -ContentType "a
 Página estática, sin build, pensada para desarrollo/QA técnico (no es una UI para
 clientes finales). Lee `/openapi.json` al conectar y arma los formularios de cada
 producto automáticamente a partir del schema real de cada endpoint, así que no se
-desactualiza si cambia un campo de un `schemas.py`. Para usarla: levantar la API
-(`uvicorn app.main:app --reload`), abrir `dashboard.html` (servido por un `http.server`
-si el `fetch` falla por CORS al abrirlo con `file://`), pegar un API key y tocar
-"Conectar y cargar API".
+desactualiza si cambia un campo de un `schemas.py`; el pedido de prueba sale del ejemplo
+publicado en cada schema. Para usarla: levantar la API (`uvicorn app.main:app --reload`),
+abrir http://localhost:8000/dashboard (la sirve la propia API, sin problemas de CORS),
+pegar un API key y tocar "Conectar y cargar API". También se puede abrir el archivo
+aparte e indicar la URL de la API en el campo correspondiente.
 
 ## Fuentes de datos de referencia (para probar sin datos internos)
 

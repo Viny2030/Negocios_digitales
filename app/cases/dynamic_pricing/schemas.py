@@ -14,7 +14,12 @@ tiempo real" — no un ciclo async de upload-dataset → /train → esperar.
 
 from enum import Enum
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+# El JSON que acepta Python admite Infinity y NaN, y pydantic los deja pasar por defecto
+# (ge/gt no rechazan +Infinity). Llegaban al optimizador y terminaban en un 500 o en una
+# respuesta con null donde el contrato promete números: se rechazan con 422 en la entrada.
+_SOLO_NUMEROS_FINITOS = ConfigDict(allow_inf_nan=False)
 
 
 class PricingObjective(str, Enum):
@@ -26,11 +31,15 @@ class PurchaseEvent(BaseModel):
     """Una observación histórica de venta a un precio dado. Sirve de insumo para
     estimar la elasticidad precio-demanda del SKU (ver elasticity.py)."""
 
+    model_config = _SOLO_NUMEROS_FINITOS
+
     price: float = Field(..., gt=0)
     quantity_sold: int = Field(..., ge=0)
 
 
 class SkuPricingRequest(BaseModel):
+    model_config = _SOLO_NUMEROS_FINITOS
+
     sku_id: str
     base_cost: float = Field(..., gt=0, description="Costo unitario del SKU")
     current_price: float = Field(..., gt=0)
@@ -73,7 +82,32 @@ class SkuPricingRequest(BaseModel):
         return v
 
 
+# Ejemplo válido que muestran /docs y dashboard.html (antes armaban uno con ceros y textos
+# vacíos que el propio endpoint rechazaba con 422).
+EJEMPLO_PRICING = {
+    "objective": "margin",
+    "skus": [
+        {
+            "sku_id": "remera-basica-m",
+            "base_cost": 100.0,
+            "current_price": 150.0,
+            "stock": 40,
+            "purchase_events": [
+                {"price": 140.0, "quantity_sold": 32},
+                {"price": 145.0, "quantity_sold": 27},
+                {"price": 150.0, "quantity_sold": 22},
+                {"price": 155.0, "quantity_sold": 18},
+                {"price": 160.0, "quantity_sold": 15},
+            ],
+            "competitor_price": 158.0,
+        }
+    ],
+}
+
+
 class PricingRequest(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [EJEMPLO_PRICING]})
+
     skus: list[SkuPricingRequest] = Field(..., min_length=1, max_length=500)
     objective: PricingObjective = PricingObjective.margin
 

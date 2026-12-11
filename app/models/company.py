@@ -14,7 +14,9 @@ class Company(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(255), nullable=False)
-    contact_email = Column(String(255), nullable=False)
+    # Único y siempre en minúsculas (lo normaliza CompanyCreate): la base es la que
+    # garantiza que dos altas simultáneas con el mismo email no creen dos empresas.
+    contact_email = Column(String(255), nullable=False, unique=True, index=True)
     # Solo el hash de la API key, nunca la key en claro (ver security.py).
     api_key_hash = Column(String(64), unique=True, index=True, nullable=False)
     api_key_prefix = Column(String(16), nullable=False)

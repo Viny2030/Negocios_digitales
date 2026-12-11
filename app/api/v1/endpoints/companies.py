@@ -1,6 +1,7 @@
 """Alta y gestión de empresas clientes (tenants) de la plataforma."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.company import Company
@@ -12,6 +13,8 @@ from security import assign_new_api_key, get_current_company
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 settings = get_settings()
+
+_ALREADY_REGISTERED = "La empresa ya está registrada"
 
 
 def _with_api_key(company: Company, api_key: str) -> CompanyWithApiKey:
@@ -25,12 +28,18 @@ def register_company(request: Request, payload: CompanyCreate, db: Session = Dep
     La empresa usará esa key en el header X-API-Key para todos los demás endpoints."""
     existing = db.query(Company).filter(Company.contact_email == payload.contact_email).first()
     if existing:
-        raise HTTPException(status_code=409, detail="La empresa ya está registrada")
+        raise HTTPException(status_code=409, detail=_ALREADY_REGISTERED)
 
     company = Company(name=payload.name, contact_email=payload.contact_email)
     api_key = assign_new_api_key(company)
     db.add(company)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        # Dos altas simultáneas con el mismo email: las dos pasan el chequeo de arriba y
+        # el índice único de la base frena a la segunda.
+        db.rollback()
+        raise HTTPException(status_code=409, detail=_ALREADY_REGISTERED) from exc
     db.refresh(company)
     return _with_api_key(company, api_key)
 
