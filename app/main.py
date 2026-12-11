@@ -3,13 +3,16 @@ Punto de entrada de la aplicación FastAPI.
 Ejecutar en desarrollo con:  uvicorn app.main:app --reload
 """
 
+import math
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -23,6 +26,7 @@ from rate_limit import GlobalRateLimitMiddleware, limiter
 settings = get_settings()
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
+_DASHBOARD_FILE = Path(__file__).resolve().parents[1] / "dashboard.html"
 
 
 @asynccontextmanager
@@ -132,6 +136,26 @@ app.add_middleware(BodySizeLimitMiddleware)
 app.add_middleware(GlobalRateLimitMiddleware)
 
 
+def _json_seguro(value):
+    """Reemplaza floats no finitos por su texto ("inf", "nan"): el JSON estándar no los
+    admite y la respuesta no se podría serializar."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _json_seguro(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_json_seguro(v) for v in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Igual que el 422 por defecto de FastAPI, salvo por un caso: si el pedido traía
+    Infinity o NaN (los esquemas los rechazan), el error repite ese valor en `input`, y
+    el 422 por defecto fallaba al serializarlo y terminaba en un 500."""
+    return JSONResponse(status_code=422, content={"detail": _json_seguro(jsonable_encoder(exc.errors()))})
+
+
 @app.get("/health", tags=["health"])
 def health():
     return {"status": "ok", "project": settings.PROJECT_NAME}
@@ -155,6 +179,14 @@ def manual() -> FileResponse:
 @app.get("/manual/en", include_in_schema=False)
 def manual_en() -> FileResponse:
     return FileResponse(_STATIC_DIR / "manual_en.html", media_type="text/html")
+
+
+@app.get("/dashboard", include_in_schema=False)
+def dashboard() -> FileResponse:
+    """Panel de pruebas. Servido desde acá usa el mismo origen que la API: no hace falta
+    levantar otro servidor ni depender de CORS. Es HTML estático; la API key la pone
+    quien lo usa y queda en su navegador."""
+    return FileResponse(_DASHBOARD_FILE, media_type="text/html")
 
 
 app.include_router(api_router)

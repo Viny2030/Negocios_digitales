@@ -46,6 +46,14 @@ class Settings(BaseSettings):
     MAX_UPLOAD_BYTES: int = 25 * 1024 * 1024
     MAX_JSON_BODY_BYTES: int = 10 * 1024 * 1024
 
+    # Cuotas por empresa (ver app/services/dataset_ingestion.py y model_registry.py). El alta
+    # es abierta: sin estos topes, una sola key podía llenar el disco a fuerza de uploads de
+    # 25 MB y de reentrenamientos (cada uno deja una versión de modelo guardada).
+    MAX_DATASETS_PER_COMPANY: int = 50
+    MAX_DATASET_STORAGE_BYTES_PER_COMPANY: int = 500 * 1024 * 1024
+    # Versiones de modelo que se conservan por empresa y caso. La vigente nunca se borra.
+    MAX_MODEL_VERSIONS: int = 20
+
     # Límites de pedidos (ver rate_limit.py). IP_RATE_LIMIT es el techo por IP sobre todo
     # el tráfico, y evita que inventar una API key distinta en cada pedido saltee el límite.
     IP_RATE_LIMIT: str = "600/minute"
