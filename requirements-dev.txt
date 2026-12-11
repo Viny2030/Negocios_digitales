@@ -6,5 +6,7 @@ pytest==9.2.*
 httpx==0.28.*
 # Dependencia de httpx; piso por GHSA-6q48-6c7w-9gw2.
 certifi>=2026.10.18
+# Pruebas de propiedades: generan entradas extremas (ver tests/test_propiedades.py).
+hypothesis==6.173.*
 ruff==0.17.5
 pre-commit==4.7.*

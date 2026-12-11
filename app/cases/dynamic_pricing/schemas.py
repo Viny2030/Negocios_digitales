@@ -21,6 +21,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 # respuesta con null donde el contrato promete números: se rechazan con 422 en la entrada.
 _SOLO_NUMEROS_FINITOS = ConfigDict(allow_inf_nan=False)
 
+# Rango de precios y costos aceptado. Los resultados se redondean a 4 decimales, así que un
+# valor menor a 0,0001 no es representable; y cerca del máximo de un float (1e308) los
+# cálculos desbordaban: el techo de variación daba infinito (scipy fallaba -> 500) y los
+# márgenes, infinito en la respuesta. Lo encontraron las pruebas de propiedades
+# (tests/test_propiedades.py).
+PRECIO_MINIMO = 0.0001
+PRECIO_MAXIMO = 1_000_000_000.0
+
 
 class PricingObjective(str, Enum):
     margin = "margin"  # maximizar beneficio esperado (precio - costo) * demanda
@@ -33,7 +41,7 @@ class PurchaseEvent(BaseModel):
 
     model_config = _SOLO_NUMEROS_FINITOS
 
-    price: float = Field(..., gt=0)
+    price: float = Field(..., ge=PRECIO_MINIMO, le=PRECIO_MAXIMO)
     quantity_sold: int = Field(..., ge=0)
 
 
@@ -41,8 +49,8 @@ class SkuPricingRequest(BaseModel):
     model_config = _SOLO_NUMEROS_FINITOS
 
     sku_id: str
-    base_cost: float = Field(..., gt=0, description="Costo unitario del SKU")
-    current_price: float = Field(..., gt=0)
+    base_cost: float = Field(..., ge=PRECIO_MINIMO, le=PRECIO_MAXIMO, description="Costo unitario del SKU")
+    current_price: float = Field(..., ge=PRECIO_MINIMO, le=PRECIO_MAXIMO)
     stock: int = Field(
         ...,
         ge=0,
@@ -58,7 +66,8 @@ class SkuPricingRequest(BaseModel):
     )
     competitor_price: float | None = Field(
         default=None,
-        gt=0,
+        ge=PRECIO_MINIMO,
+        le=PRECIO_MAXIMO,
         description="Precio del competidor. Pone un techo según max_competitor_premium_pct.",
     )
     max_competitor_premium_pct: float = Field(

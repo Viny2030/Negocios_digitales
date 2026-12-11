@@ -255,10 +255,10 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <div class="table"><table>
 <tr><th>Límite</th><th>Valor</th></tr>
 <tr><td>Pedidos por empresa</td><td>120 por minuto; <code>/train</code>, 5; subir o reemplazar datasets, 10</td></tr>
-<tr><td>Pedidos por IP</td><td>600 por minuto</td></tr>
+<tr><td>Pedidos por IP</td><td>600 por minuto. <code>/health</code> no cuenta, para que un monitor pueda consultarla seguido</td></tr>
 <tr><td>Altas y cambios de clave por IP</td><td>10 por hora cada uno</td></tr>
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
-<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto</td></tr>
+<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000</td></tr>
 <tr><td>SmartRoute</td><td>100 paradas y 100 vehículos</td></tr>
 <tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo</td></tr>
 </table></div>
