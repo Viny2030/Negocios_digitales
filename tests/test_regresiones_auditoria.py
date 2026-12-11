@@ -456,3 +456,27 @@ def test_el_redondeo_no_deja_el_precio_debajo_del_margen_minimo():
     resultado = _price_sku(sku, PricingObjective.margin)
     assert resultado.recommended_price >= 0.025 * 1.25
     assert resultado.recommended_price == 0.0313
+
+
+@pytest.mark.parametrize(
+    ("campo", "valor"),
+    [("time_on_site_minutes", 10_080.01), ("company_size", 10_000_001), ("company_size", 2**63 - 1)],
+)
+def test_features_de_lead_fuera_de_rango_dan_422(client, headers, campo, valor):
+    lead = {"lead_id": "l", "origin": "ads", "time_on_site_minutes": 5, "company_size": 10, campo: valor}
+    resp = client.post(
+        "/api/v1/lead-match/match",
+        headers=headers,
+        json={"leads": [lead], "reps": [{"rep_id": "r", "capacity": 1}]},
+    )
+    assert resp.status_code == 422, resp.text
+
+
+def test_features_de_lead_en_el_techo_responden_200(client, headers):
+    lead = {"lead_id": "l", "origin": "ads", "time_on_site_minutes": 10_080, "company_size": 10_000_000}
+    resp = client.post(
+        "/api/v1/lead-match/match",
+        headers=headers,
+        json={"leads": [lead], "reps": [{"rep_id": "r", "capacity": 1}]},
+    )
+    assert resp.status_code == 200, resp.text

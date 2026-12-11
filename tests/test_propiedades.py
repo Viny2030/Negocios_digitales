@@ -23,7 +23,7 @@ from pydantic import ValidationError
 from app.cases.dynamic_pricing.schemas import PRECIO_MAXIMO, PRECIO_MINIMO, PricingRequest
 from app.cases.dynamic_pricing.service import price_skus
 from app.cases.lead_match.matching import match_leads
-from app.cases.lead_match.schemas import MatchRequest
+from app.cases.lead_match.schemas import MAX_COMPANY_SIZE, MAX_TIME_ON_SITE_MINUTES, MatchRequest
 from app.cases.lead_match.scoring import ConversionScorer
 from app.cases.lead_match.train import _build_pipeline
 from app.cases.smart_route.schemas import RoutingRequest
@@ -185,8 +185,8 @@ SCORERS = {
 lead = st.fixed_dictionaries(
     {
         "origin": st.sampled_from(["ads", "organic", "referral", "otro_canal"]),
-        "time_on_site_minutes": no_negativos,
-        "company_size": enteros_no_negativos,
+        "time_on_site_minutes": st.floats(min_value=0, max_value=MAX_TIME_ON_SITE_MINUTES),
+        "company_size": st.integers(min_value=0, max_value=MAX_COMPANY_SIZE),
     }
 )
 vendedor = st.fixed_dictionaries(
