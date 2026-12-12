@@ -9,7 +9,7 @@ sqlalchemy==2.1.*
 psycopg2-binary==2.9.*
 alembic==1.13.*
 # Dependencia de Alembic; piso por GHSA-5639-2j2p-m4mx.
-mako>=1.4.2
+mako>=1.4.3
 python-multipart==0.0.34
 pandas==2.2.*
 numpy==1.26.*
