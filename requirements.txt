@@ -12,7 +12,7 @@ alembic==1.13.*
 mako>=1.4.2
 python-multipart==0.0.34
 pandas==2.2.*
-numpy==1.26.*
+numpy==2.5.*
 scikit-learn==1.5.*
 scipy==1.13.*
 joblib==1.4.*
