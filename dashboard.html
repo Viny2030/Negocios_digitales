@@ -88,13 +88,13 @@ const DEFAULT_BASE_URL = /\/dashboard\/?$/.test(location.pathname) ? location.or
 // pensados para el fondo oscuro del panel (franja translúcida + texto claro), no
 // para un fondo blanco.
 const CASES = [
-  { key: "pricing", label: "DynamicPricing · Precios", inferPath: "/api/v1/dynamic-pricing/price", hasTrain: false, hasDatasets: false,
+  { key: "pricing", label: "DynamicPricing · Precios", inferPath: "/api/v1/dynamic-pricing/price", demoFile: "precios.json", hasTrain: false, hasDatasets: false,
     desc: "Fijación dinámica de precios: a partir del costo base, precio actual y el historial de compras a distintos precios de cada SKU, estima la elasticidad precio-demanda (regresión log-log) y recomienda el precio que maximiza margen o volumen, dentro de un margen mínimo y una variación diaria máxima. Sin entrenamiento: cada request se resuelve de punta a punta con los datos que trae.",
     color: { base: "#2563eb", dark: "#1d4ed8", light: "rgba(37,99,235,.12)", text: "#93c5fd" } }, // azul
-  { key: "route", label: "SmartRoute · Rutas", inferPath: "/api/v1/smart-route/plan-routes", hasTrain: false, hasDatasets: false,
+  { key: "route", label: "SmartRoute · Rutas", inferPath: "/api/v1/smart-route/plan-routes", demoFile: "reparto.json", hasTrain: false, hasDatasets: false,
     desc: "Ruteo y despacho last-mile: a partir del depósito, las paradas (ubicación, demanda, ventana horaria) y la flota disponible (capacidad, velocidad), arma las rutas por vehículo (ahorro de Clarke-Wright + mejora 2-opt) respetando capacidad y ventanas horarias. Sin entrenamiento: cada request es un problema de optimización combinatoria resuelto de punta a punta.",
     color: { base: "#7c3aed", dark: "#6d28d9", light: "rgba(124,58,237,.14)", text: "#c4b5fd" } }, // purplea
-  { key: "lead", label: "LeadMatch · Leads", inferPath: "/api/v1/lead-match/match", trainPath: "/api/v1/lead-match/train", hasTrain: true, hasDatasets: true,
+  { key: "lead", label: "LeadMatch · Leads", inferPath: "/api/v1/lead-match/match", demoFile: "leads_nuevos.json", trainPath: "/api/v1/lead-match/train", hasTrain: true, hasDatasets: true,
     desc: "Scoring y asignación de leads: puntúa la probabilidad de conversión de cada lead (regresión logística entrenada con el histórico de la empresa, o una heurística de respaldo si todavía no se entrenó nada) y los asigna a vendedores disponibles maximizando el valor esperado total (algoritmo húngaro, respetando capacidad y afinidad por especialidad).",
     color: { base: "#16a34a", dark: "#15803d", light: "rgba(22,163,74,.12)", text: "#86efac" } }, // verde
 ];
@@ -343,6 +343,7 @@ function renderInfer(caseDef) {
     <textarea id="body_${caseDef.key}" rows="14" class="w-full border rounded p-2 mt-1 bg-gray-900 text-green-200" style="border-color:${c.base}55">${JSON.stringify(example, null, 2)}</textarea>
     <div class="flex items-center gap-2 mt-2">
       <button onclick="sendInfer('${caseDef.key}')" class="text-white text-sm font-medium px-4 py-1.5 rounded" style="background-color:${c.base}" onmouseover="this.style.backgroundColor='${c.dark}'" onmouseout="this.style.backgroundColor='${c.base}'">Enviar</button>
+      <button onclick="loadDemo('${caseDef.key}')" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 text-sm font-medium px-4 py-1.5 rounded">Cargar comercio simulado</button>
       <span id="infer_status_${caseDef.key}"></span>
     </div>
     <div class="mt-3">
@@ -350,6 +351,19 @@ function renderInfer(caseDef) {
       <pre id="infer_resp_${caseDef.key}" class="text-xs p-3 rounded mt-1 min-h-[80px]" style="${respBoxStyle(c)}"></pre>
     </div>
   `;
+}
+
+async function loadDemo(caseKey) {
+  const caseDef = CASES.find(c => c.key === caseKey);
+  const statusEl = document.getElementById("infer_status_" + caseKey);
+  try {
+    const res = await fetch(baseUrl() + "/ejemplos/" + caseDef.demoFile);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    document.getElementById("body_" + caseKey).value = await res.text();
+    statusEl.textContent = "Datos cargados: tocá el botón de enviar.";
+  } catch (e) {
+    statusEl.textContent = "No se pudo cargar: " + e.message;
+  }
 }
 
 async function sendInfer(caseKey) {
@@ -435,7 +449,7 @@ function renderDatasets(caseDef) {
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div class="border rounded p-3" style="border-color:${c.base}55">
         <h3 class="font-semibold text-sm mb-2" style="color:${c.text}">Subir dataset</h3>
-        <p class="text-xs text-gray-400 mb-2">Columnas esperadas: lead_id, origin, time_on_site_minutes, company_size, rep_id, converted</p>
+        <p class="text-xs text-gray-400 mb-2">Columnas esperadas: lead_id, origin, time_on_site_minutes, company_size, rep_id, converted. Para probar: <a class="underline" href="${baseUrl()}/ejemplos/leads_historico.csv" download>histórico simulado</a>.</p>
         <input type="file" id="ds_file_${caseDef.key}" class="text-sm mb-2 block">
         <button onclick="uploadDataset('${caseDef.key}','${caseTypeValue}')" class="text-white text-sm px-3 py-1.5 rounded" style="background-color:${c.base}">Subir</button>
         <div id="ds_upload_status_${caseDef.key}" class="text-xs mt-2"></div>

@@ -1,0 +1,185 @@
+{
+  "depot": {"lat": -34.605, "lon": -58.43},
+  "stops": [
+    {
+      "stop_id": "pedido-1",
+      "location": {"lat": -34.5976, "lon": -58.40627},
+      "demand": 2,
+      "time_window_start_min": 120,
+      "time_window_end_min": 360
+    },
+    {
+      "stop_id": "pedido-2",
+      "location": {"lat": -34.57762, "lon": -58.44004},
+      "demand": 5,
+      "time_window_start_min": 60,
+      "time_window_end_min": 300
+    },
+    {
+      "stop_id": "pedido-3",
+      "location": {"lat": -34.60672, "lon": -58.44096},
+      "demand": 5,
+      "time_window_start_min": 60,
+      "time_window_end_min": 300
+    },
+    {
+      "stop_id": "pedido-4",
+      "location": {"lat": -34.64387, "lon": -58.45283},
+      "demand": 1,
+      "time_window_start_min": 0,
+      "time_window_end_min": 240
+    },
+    {
+      "stop_id": "pedido-5",
+      "location": {"lat": -34.59744, "lon": -58.41588},
+      "demand": 5,
+      "time_window_start_min": 0,
+      "time_window_end_min": 240
+    },
+    {
+      "stop_id": "pedido-6",
+      "location": {"lat": -34.62098, "lon": -58.46249},
+      "demand": 1,
+      "time_window_start_min": 180,
+      "time_window_end_min": 420
+    },
+    {
+      "stop_id": "pedido-7",
+      "location": {"lat": -34.56892, "lon": -58.45814},
+      "demand": 2,
+      "time_window_start_min": 60,
+      "time_window_end_min": 300
+    },
+    {
+      "stop_id": "pedido-8",
+      "location": {"lat": -34.62475, "lon": -58.46078},
+      "demand": 2,
+      "time_window_start_min": 60,
+      "time_window_end_min": 300
+    },
+    {
+      "stop_id": "pedido-9",
+      "location": {"lat": -34.63933, "lon": -58.39533},
+      "demand": 2,
+      "time_window_start_min": 180,
+      "time_window_end_min": 420
+    },
+    {
+      "stop_id": "pedido-10",
+      "location": {"lat": -34.60659, "lon": -58.42059},
+      "demand": 2,
+      "time_window_start_min": 120,
+      "time_window_end_min": 360
+    },
+    {
+      "stop_id": "pedido-11",
+      "location": {"lat": -34.58933, "lon": -58.45125},
+      "demand": 1,
+      "time_window_start_min": 0,
+      "time_window_end_min": 240
+    },
+    {
+      "stop_id": "pedido-12",
+      "location": {"lat": -34.64364, "lon": -58.45166},
+      "demand": 5,
+      "time_window_start_min": 60,
+      "time_window_end_min": 300
+    },
+    {
+      "stop_id": "pedido-13",
+      "location": {"lat": -34.64471, "lon": -58.46814},
+      "demand": 5,
+      "time_window_start_min": 0,
+      "time_window_end_min": 240
+    },
+    {
+      "stop_id": "pedido-14",
+      "location": {"lat": -34.64223, "lon": -58.45612},
+      "demand": 4,
+      "time_window_start_min": 60,
+      "time_window_end_min": 300
+    },
+    {
+      "stop_id": "pedido-15",
+      "location": {"lat": -34.59262, "lon": -58.39826},
+      "demand": 1,
+      "time_window_start_min": 60,
+      "time_window_end_min": 300
+    },
+    {
+      "stop_id": "pedido-16",
+      "location": {"lat": -34.58522, "lon": -58.44312},
+      "demand": 1,
+      "time_window_start_min": 180,
+      "time_window_end_min": 420
+    },
+    {
+      "stop_id": "pedido-17",
+      "location": {"lat": -34.57867, "lon": -58.45454},
+      "demand": 5,
+      "time_window_start_min": 0,
+      "time_window_end_min": 240
+    },
+    {
+      "stop_id": "pedido-18",
+      "location": {"lat": -34.63797, "lon": -58.40969},
+      "demand": 3,
+      "time_window_start_min": 60,
+      "time_window_end_min": 300
+    },
+    {
+      "stop_id": "pedido-19",
+      "location": {"lat": -34.60335, "lon": -58.39492},
+      "demand": 5,
+      "time_window_start_min": 60,
+      "time_window_end_min": 300
+    },
+    {
+      "stop_id": "pedido-20",
+      "location": {"lat": -34.6004, "lon": -58.39836},
+      "demand": 4,
+      "time_window_start_min": 60,
+      "time_window_end_min": 300
+    },
+    {
+      "stop_id": "pedido-21",
+      "location": {"lat": -34.62355, "lon": -58.44992},
+      "demand": 1,
+      "time_window_start_min": 0,
+      "time_window_end_min": 240
+    },
+    {
+      "stop_id": "pedido-22",
+      "location": {"lat": -34.62843, "lon": -58.38576},
+      "demand": 2,
+      "time_window_start_min": 180,
+      "time_window_end_min": 420
+    },
+    {
+      "stop_id": "pedido-23",
+      "location": {"lat": -34.603, "lon": -58.45591},
+      "demand": 3,
+      "time_window_start_min": 0,
+      "time_window_end_min": 240
+    },
+    {
+      "stop_id": "pedido-24",
+      "location": {"lat": -34.64409, "lon": -58.47048},
+      "demand": 3,
+      "time_window_start_min": 180,
+      "time_window_end_min": 420
+    },
+    {
+      "stop_id": "pedido-25",
+      "location": {"lat": -34.59094, "lon": -58.40086},
+      "demand": 60,
+      "time_window_start_min": 120,
+      "time_window_end_min": 360
+    }
+  ],
+  "vehicles": [
+    {"vehicle_id": "moto", "capacity": 15, "average_speed_kmh": 28},
+    {"vehicle_id": "utilitario-1", "capacity": 45, "average_speed_kmh": 22},
+    {"vehicle_id": "utilitario-2", "capacity": 45, "average_speed_kmh": 22}
+  ]
+}

@@ -14,6 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
@@ -210,3 +211,5 @@ def dashboard() -> FileResponse:
 
 
 app.include_router(api_router)
+# Datos simulados para probar (ver scripts/generar_comercio.py).
+app.mount("/ejemplos", StaticFiles(directory=_STATIC_DIR / "ejemplos"), name="ejemplos")
