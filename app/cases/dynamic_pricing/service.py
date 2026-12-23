@@ -50,6 +50,12 @@ def _price_sku(sku: SkuPricingRequest, objective) -> SkuPricingResult:
             "sin_contexto: la elasticidad no está ajustada por temporada, promociones ni otras causas -- si "
             "alguna movió a la vez el precio y las ventas, la recomendación está sesgada"
         )
+    interval = elasticity.ci_95
+    if interval is not None and interval[1] >= 0:
+        constraints.append(
+            "estimacion_debil: con estos datos no se puede asegurar que las ventas bajen al subir el precio -- "
+            "conviene sumar eventos o hacer un experimento antes de seguir la recomendación"
+        )
     if elasticity.unknown_context:
         constraints.append(
             "contexto_nuevo: current_context trae una categoría sin historial -- la demanda esperada es el "
@@ -64,6 +70,7 @@ def _price_sku(sku: SkuPricingRequest, objective) -> SkuPricingResult:
         expected_margin_on_cost_pct=round(unit_profit / sku.base_cost, 4),
         expected_profit=None if quantity is None else round(unit_profit * quantity, 4),
         elasticity=None if elasticity.is_default else round(elasticity.slope, 4),
+        elasticity_ci_95=None if interval is None else (round(interval[0], 4), round(interval[1], 4)),
         adjusted_for=list(elasticity.adjusted_for),
         used_default_elasticity=elasticity.is_default,
         constraints_applied=constraints,

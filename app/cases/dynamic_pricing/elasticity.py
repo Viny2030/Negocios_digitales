@@ -28,6 +28,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from app.cases.dynamic_pricing.schemas import UNIDADES_MAXIMAS
+from app.cases.poisson import confidence_interval, fit_poisson
 
 MIN_OBSERVATIONS_FOR_FIT = 4
 MIN_OBSERVATIONS_WITH_SALES = 2
@@ -46,6 +47,7 @@ class ElasticityModel:
     intercept: float  # a, con el contexto ya incorporado
     slope: float  # b (elasticidad)
     is_default: bool
+    ci_95: tuple[float, float] | None = None  # de la elasticidad
     default_reason: str = "no se pudo estimar la demanda"
     adjusted_for: tuple[str, ...] = ()
     # El contexto actual traía una categoría sin historial: se usó el promedio de los eventos.
@@ -102,34 +104,6 @@ def _encode_context(contexts: list[Context], current: Context | None) -> tuple[n
     return scaled, (np.array(now)[varies] - mean[varies]) / spread[varies]
 
 
-def _fit_poisson(x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """Coeficientes de log E[y] = x·b, por Newton con retroceso. La primera columna es la
-    constante. Una penalización mínima mantiene finita la solución cuando no se vendió nada
-    por encima de cierto precio (ahí la pendiente óptima sería infinita)."""
-    penalty = np.full(x.shape[1], 1e-6 * len(y))
-    penalty[0] = 0.0
-
-    def objective(b):
-        eta = np.clip(x @ b, -30, 30)
-        return float(y @ eta - np.exp(eta).sum() - 0.5 * penalty @ b**2)
-
-    b = np.linalg.lstsq(x, np.log(y + 0.5), rcond=None)[0]
-    value = objective(b)
-    for _ in range(100):
-        mu = np.exp(np.clip(x @ b, -30, 30))
-        gradient = x.T @ (y - mu) - penalty * b
-        hessian = (x.T * mu) @ x + np.diag(penalty + 1e-12)
-        step = np.linalg.lstsq(hessian, gradient, rcond=None)[0]
-        size = 1.0
-        while size > 1e-6 and objective(b + size * step) < value:
-            size /= 2
-        if size <= 1e-6 or np.abs(step).max() < 1e-9:
-            break
-        b = b + size * step
-        value = objective(b)
-    return b
-
-
 def fit_elasticity(
     events: list[tuple[float, int]],
     contexts: list[Context] | None = None,
@@ -169,7 +143,7 @@ def fit_elasticity(
     # Se trabaja con las ventas divididas por su promedio, para que la escala no afecte el cálculo.
     scale = quantity.mean()
     x = np.column_stack([np.ones(len(price)), centered / spread, x_context])
-    b = _fit_poisson(x, quantity / scale)
+    b = fit_poisson(x, quantity / scale)
     slope = float(b[1] / spread)
     if not math.isfinite(slope) or slope >= 0:
         # Pendiente positiva (a más precio, más venta) es económicamente rara y casi
@@ -180,6 +154,7 @@ def fit_elasticity(
         # vez de servir una recomendación económicamente inconsistente.
         return _default("las ventas no bajan al subir el precio; puede faltar contexto (temporada, promoción)")
 
+    low, high = confidence_interval(x, quantity / scale, b, scale, index=1)
     effects = x_context @ b[2:]
     if x_now is not None:
         context_effect = float(x_now @ b[2:])
@@ -193,6 +168,7 @@ def fit_elasticity(
         intercept=intercept,
         slope=slope,
         is_default=False,
+        ci_95=(low / spread, high / spread),
         adjusted_for=names,
         unknown_context=bool(contexts) and current_context is not None and x_now is None,
     )

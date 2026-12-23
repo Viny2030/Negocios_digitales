@@ -197,6 +197,10 @@ class SkuPricingResult(BaseModel):
         description="Cuánto cambian las ventas, en %, por cada 1% que sube el precio. "
         "None si no hubo datos propios suficientes."
     )
+    elasticity_ci_95: tuple[float, float] | None = Field(
+        description="Intervalo de confianza de la elasticidad. Uno muy ancho indica que faltan datos o que "
+        "los precios variaron poco"
+    )
     adjusted_for: list[str] = Field(description="Variables de contexto por las que se ajustó la elasticidad")
     used_default_elasticity: bool = Field(
         description="True si no se pudo estimar la demanda. El precio no es una recomendación "
