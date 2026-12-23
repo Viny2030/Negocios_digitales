@@ -417,6 +417,7 @@ BODY_ES = """
 <li><a href="#route">SmartRoute</a></li>
 <li><a href="#lead">LeadMatch</a></li>
 <li><a href="#causal">Grafos causales</a></li>
+<li><a href="#efectos">Estimar un efecto</a></li>
 <li><a href="#datasets">Administrar datasets</a></li>
 <li><a href="#limites">Límites y errores</a></li>
 <li><a href="#limitaciones">Limitaciones actuales</a></li>
@@ -567,7 +568,7 @@ BODY_ES = """
 
 <section id="causal"><h2>8. Grafos causales</h2>
 <p>Sirven para saber, antes de medir un efecto, si los datos que tenés alcanzan y por qué variables hay que ajustar. Por ejemplo: si en temporada alta subís el precio y también vendés más, comparar precios y ventas sin tener en cuenta la temporada da un resultado engañoso.</p>
-<p>Vos describís qué variable influye en cuál. La API no recibe datos ni calcula el efecto: solo revisa el grafo.</p>
+<p>Vos describís qué variable influye en cuál. En este paso la API no recibe datos ni calcula el efecto: solo revisa el grafo.</p>
 <h3>Revisar el grafo</h3>
 <p><code>POST /api/v1/causal/dag/validate</code> recibe <code>nodes</code> (variables) y <code>edges</code> (flechas de causa a efecto). Informa todos los problemas juntos: ciclos, repeticiones y variables sin declarar. Marcá con <code>"observed": false</code> las que influyen pero no podés medir: declararlas es lo que permite detectar que falta un dato.</p>
 <h3>Saber por qué variables ajustar</h3>
@@ -595,7 +596,31 @@ BODY_ES = """
 <div class="note"><strong>La respuesta vale lo que valga el grafo.</strong> La API no puede saber si olvidaste una causa: solo trabaja con lo que declarás.</div>
 </section>
 
-<section id="datasets"><h2>9. Administrar datasets</h2>
+<section id="efectos"><h2>9. Estimar un efecto</h2>
+<p><code>POST /api/v1/causal/effects</code> responde cuánto cambia un resultado por una acción que se hizo o no se hizo (por ejemplo, un descuento), descontando lo que se explica por otras causas. Usa el grafo para decidir por qué variables ajustar.</p>
+<p>En <a href="/docs">/docs</a> hay un pedido de ejemplo listo para probar: 240 días simulados en los que un descuento suma 5 ventas. La comparación simple da 8,9, porque en temporada alta hay más descuentos y también más ventas; la estimación ajustada da cerca de 5.</p>
+<h3>Qué mandar</h3>
+<div class="table"><table>
+<tr><th>Campo</th><th>Significado</th></tr>
+<tr><td><code>dag</code>, <code>treatment</code>, <code>outcome</code></td><td>El grafo, la acción y el resultado, igual que en <code>/causal/dag/identify</code>.</td></tr>
+<tr><td><code>data</code></td><td>Una lista por variable, todas del mismo largo. La acción vale 0 o 1. Los textos se toman como categorías.</td></tr>
+<tr><td><code>adjustment_set</code></td><td>Opcional: por qué variables ajustar. Tiene que ser válido según el grafo.</td></tr>
+<tr><td><code>negative_control_outcome</code></td><td>Opcional y muy recomendable: algo que la acción no pudo cambiar, como las ventas del mes anterior. Si aparece un efecto ahí, falta alguna causa.</td></tr>
+</table></div>
+<h3>Cómo leer la respuesta</h3>
+<ul>
+<li><code>ate</code> y <code>ci_95</code>: el efecto promedio y su intervalo de confianza. Si el intervalo incluye el cero, los datos no alcanzan para afirmar que hay efecto.</li>
+<li><code>unadjusted_difference</code>: la comparación simple entre grupos, para ver cuánto cambió el ajuste.</li>
+<li><code>overlap</code>: si los dos grupos son comparables. Si no lo son, la API responde 422 en vez de un número.</li>
+<li><code>balance</code>: qué tan parecidos quedan los grupos después de ajustar. Conviene menos de 0,1.</li>
+<li><code>placebo</code>: el efecto de una acción inventada, que debe dar cero. Controla el cálculo, no las causas omitidas.</li>
+<li><code>e_value</code>: qué tan fuerte tendría que ser una causa omitida para explicar todo el efecto. Cerca de 1, alcanza con una muy débil.</li>
+<li><code>warnings</code>: lo que conviene revisar antes de usar el resultado.</li>
+</ul>
+<div class="note"><strong>Ningún control detecta con certeza una causa que no declaraste.</strong> Para una decisión importante, un experimento con asignación al azar es más confiable.</div>
+</section>
+
+<section id="datasets"><h2>10. Administrar datasets</h2>
 <div class="table"><table>
 <tr><th>Acción</th><th>Ruta</th><th>Detalle</th></tr>
 <tr><td>Subir</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>Un archivo idéntico a otro ya subido no se duplica.</td></tr>
@@ -608,7 +633,7 @@ BODY_ES = """
 <p>Cada empresa puede tener hasta 50 datasets y 500 MB en total. Al llegar al tope, borrá los que ya no uses o reemplazá uno existente.</p>
 </section>
 
-<section id="limites"><h2>10. Límites y errores</h2>
+<section id="limites"><h2>11. Límites y errores</h2>
 <div class="table"><table>
 <tr><th>Límite</th><th>Valor</th></tr>
 <tr><td>Pedidos por empresa</td><td>120 por minuto; <code>/train</code>, 5; subir o reemplazar datasets, 10</td></tr>
@@ -618,6 +643,7 @@ BODY_ES = """
 <tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000; hasta 1.000.000.000 de unidades en stock o ventas</td></tr>
 <tr><td>SmartRoute</td><td>100 paradas y 100 vehículos; horarios de hasta 10.000.000 de minutos</td></tr>
 <tr><td>Grafos causales</td><td>50 variables y 500 flechas</td></tr>
+<tr><td>Estimar un efecto</td><td>De 50 observaciones por grupo a 50.000 en total; 10 del grupo más chico por variable de ajuste; 20 categorías por variable; 10 pedidos por minuto</td></tr>
 <tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo; <code>time_on_site_minutes</code> hasta 10.080 (una semana) y <code>company_size</code> hasta 10.000.000, también en el histórico para entrenar</td></tr>
 </table></div>
 <div class="table"><table>
@@ -632,7 +658,7 @@ BODY_ES = """
 </table></div>
 </section>
 
-<section id="limitaciones"><h2>11. Limitaciones actuales</h2>
+<section id="limitaciones"><h2>12. Limitaciones actuales</h2>
 <p>Conviene conocerlas antes de usar los resultados en una decisión real.</p>
 <h3>DynamicPricing</h3>
 <ul>
@@ -655,14 +681,17 @@ BODY_ES = """
 <li>El alta no verifica el email, y el error 409 permite saber si un email ya está registrado. El email no distingue mayúsculas: se guarda en minúsculas.</li>
 <li>El historial de modelos guarda las últimas 20 versiones por empresa, y el espacio para datasets es de 50 archivos y 500 MB por empresa.</li>
 </ul>
-<h3>Grafos causales</h3>
+<h3>Grafos causales y efectos</h3>
 <ul>
-<li>Solo se busca el ajuste por puerta trasera, para el efecto total de un tratamiento. No estiman efectos ni guardan los grafos.</li>
-<li>DynamicPricing y LeadMatch todavía no usan estos grafos en sus recomendaciones.</li>
+<li>Solo se busca el ajuste por puerta trasera, para el efecto total de una acción de sí o no. No sirven todavía para acciones graduales, como distintos niveles de precio.</li>
+<li>Los modelos captan relaciones rectas, curvas simples, quiebres y combinaciones de a dos variables, según el tamaño de la muestra. Una relación muy abrupta o con valores extremos puede sesgar el resultado sin que aparezca un aviso.</li>
+<li>El intervalo supone observaciones independientes. Con muchas filas del mismo cliente o producto, sale más angosto de lo que corresponde.</li>
+<li>No se guardan los grafos, los datos ni los resultados.</li>
+<li>DynamicPricing y LeadMatch todavía no usan estos grafos ni estas estimaciones en sus recomendaciones.</li>
 </ul>
 </section>
 
-<section id="operacion"><h2>12. Instalación</h2>
+<section id="operacion"><h2>13. Instalación</h2>
 <p>Para quien instala la plataforma. Requiere Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
@@ -689,6 +718,7 @@ BODY_EN = """
 <li><a href="#route">SmartRoute</a></li>
 <li><a href="#lead">LeadMatch</a></li>
 <li><a href="#causal">Causal graphs</a></li>
+<li><a href="#effects">Estimating an effect</a></li>
 <li><a href="#datasets">Managing datasets</a></li>
 <li><a href="#limits">Limits and errors</a></li>
 <li><a href="#limitations">Current limitations</a></li>
@@ -839,7 +869,7 @@ BODY_EN = """
 
 <section id="causal"><h2>8. Causal graphs</h2>
 <p>Use them to find out, before measuring an effect, whether your data is enough and which variables to adjust for. For example: if you raise prices in high season and also sell more, comparing prices and sales without accounting for the season gives a misleading result.</p>
-<p>You describe which variable influences which. The API receives no data and does not calculate the effect: it only reviews the graph.</p>
+<p>You describe which variable influences which. At this step the API receives no data and does not calculate the effect: it only reviews the graph.</p>
 <h3>Check the graph</h3>
 <p><code>POST /api/v1/causal/dag/validate</code> takes <code>nodes</code> (variables) and <code>edges</code> (arrows from cause to effect). It reports every problem at once: cycles, repetitions and undeclared variables. Mark variables that matter but you cannot measure with <code>"observed": false</code>: declaring them is what makes it possible to detect missing data. Messages and problem codes are in Spanish.</p>
 <h3>Find out which variables to adjust for</h3>
@@ -867,7 +897,31 @@ BODY_EN = """
 <div class="note"><strong>The answer is only as good as the graph.</strong> The API cannot know whether you forgot a cause: it only works with what you declare.</div>
 </section>
 
-<section id="datasets"><h2>9. Managing datasets</h2>
+<section id="effects"><h2>9. Estimating an effect</h2>
+<p><code>POST /api/v1/causal/effects</code> tells you how much an outcome changes because of an action that was or was not taken (for example, a discount), leaving out what other causes explain. It uses the graph to decide which variables to adjust for.</p>
+<p><a href="/docs">/docs</a> has a sample request ready to try: 240 simulated days in which a discount adds 5 sales. The simple comparison gives 8.9, because high season has more discounts and also more sales; the adjusted estimate gives about 5.</p>
+<h3>What to send</h3>
+<div class="table"><table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><code>dag</code>, <code>treatment</code>, <code>outcome</code></td><td>The graph, the action and the outcome, as in <code>/causal/dag/identify</code>.</td></tr>
+<tr><td><code>data</code></td><td>One list per variable, all the same length. The action is 0 or 1. Text is treated as categories.</td></tr>
+<tr><td><code>adjustment_set</code></td><td>Optional: which variables to adjust for. It must be valid according to the graph.</td></tr>
+<tr><td><code>negative_control_outcome</code></td><td>Optional and strongly recommended: something the action could not change, such as last month's sales. If an effect shows up there, a cause is missing.</td></tr>
+</table></div>
+<h3>How to read the response</h3>
+<ul>
+<li><code>ate</code> and <code>ci_95</code>: the average effect and its confidence interval. If the interval includes zero, the data is not enough to claim an effect.</li>
+<li><code>unadjusted_difference</code>: the simple comparison between groups, to see how much the adjustment changed.</li>
+<li><code>overlap</code>: whether the two groups are comparable. If they are not, the API returns 422 instead of a number.</li>
+<li><code>balance</code>: how similar the groups are after adjusting. Below 0.1 is preferable.</li>
+<li><code>placebo</code>: the effect of a made-up action, which should be zero. It checks the calculation, not omitted causes.</li>
+<li><code>e_value</code>: how strong an omitted cause would have to be to explain the whole effect. Close to 1, a very weak one is enough.</li>
+<li><code>warnings</code>: what to review before using the result.</li>
+</ul>
+<div class="note"><strong>No check can reliably detect a cause you did not declare.</strong> For an important decision, an experiment with random assignment is more reliable.</div>
+</section>
+
+<section id="datasets"><h2>10. Managing datasets</h2>
 <div class="table"><table>
 <tr><th>Action</th><th>Route</th><th>Details</th></tr>
 <tr><td>Upload</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>A file identical to one already uploaded is not duplicated.</td></tr>
@@ -880,7 +934,7 @@ BODY_EN = """
 <p>Each company can have up to 50 datasets and 500 MB in total. When you reach the limit, delete the ones you no longer use or replace an existing one.</p>
 </section>
 
-<section id="limits"><h2>10. Limits and errors</h2>
+<section id="limits"><h2>11. Limits and errors</h2>
 <div class="table"><table>
 <tr><th>Limit</th><th>Value</th></tr>
 <tr><td>Requests per company</td><td>120 per minute; <code>/train</code>, 5; uploading or replacing datasets, 10</td></tr>
@@ -890,6 +944,7 @@ BODY_EN = """
 <tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; prices and costs between 0.0001 and 1,000,000,000; up to 1,000,000,000 units in stock or sales</td></tr>
 <tr><td>SmartRoute</td><td>100 stops and 100 vehicles; times up to 10,000,000 minutes</td></tr>
 <tr><td>Causal graphs</td><td>50 variables and 500 arrows</td></tr>
+<tr><td>Estimating an effect</td><td>From 50 observations per group to 50,000 in total; 10 from the smaller group per adjustment variable; 20 categories per variable; 10 requests per minute</td></tr>
 <tr><td>LeadMatch</td><td>1,000 leads, 200 sales reps and 2,000,000 lead-by-slot combinations; <code>time_on_site_minutes</code> up to 10,080 (one week) and <code>company_size</code> up to 10,000,000, also in the training history</td></tr>
 </table></div>
 <div class="table"><table>
@@ -904,7 +959,7 @@ BODY_EN = """
 </table></div>
 </section>
 
-<section id="limitations"><h2>11. Current limitations</h2>
+<section id="limitations"><h2>12. Current limitations</h2>
 <p>These are worth knowing before you use the results in a real decision.</p>
 <h3>DynamicPricing</h3>
 <ul>
@@ -927,14 +982,17 @@ BODY_EN = """
 <li>Sign-up does not verify the email, and the 409 error reveals whether an email is already registered. The email is case-insensitive: it is stored in lowercase.</li>
 <li>The model history keeps the last 20 versions per company, and dataset storage is limited to 50 files and 500 MB per company.</li>
 </ul>
-<h3>Causal graphs</h3>
+<h3>Causal graphs and effects</h3>
 <ul>
-<li>Only back-door adjustment is searched, for the total effect of one treatment. They do not estimate effects or store graphs.</li>
-<li>DynamicPricing and LeadMatch do not use these graphs in their recommendations yet.</li>
+<li>Only back-door adjustment is searched, for the total effect of a yes-or-no action. They do not yet work for gradual actions, such as different price levels.</li>
+<li>The models capture straight relationships, simple curves, bends and combinations of two variables, depending on sample size. A very steep relationship or one with extreme values can bias the result without a warning.</li>
+<li>The interval assumes independent observations. With many rows from the same customer or product, it comes out narrower than it should.</li>
+<li>Graphs, data and results are not stored.</li>
+<li>DynamicPricing and LeadMatch do not use these graphs or estimates in their recommendations yet.</li>
 </ul>
 </section>
 
-<section id="install"><h2>12. Installation</h2>
+<section id="install"><h2>13. Installation</h2>
 <p>For whoever installs the platform. Requires Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env

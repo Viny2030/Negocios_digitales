@@ -48,7 +48,7 @@ Además cada uno tiene sus propios módulos de dominio:
   (entrenamiento del pipeline de scikit-learn) y `matching.py` (matching húngaro con
   capacidad y afinidad por especialidad).
 
-### Grafos causales (`app/cases/causal/`)
+### Inferencia causal (`app/cases/causal/`)
 
 No es un cuarto producto: es la base para medir efectos sin confundir causa con coincidencia.
 `graph.py` valida el grafo y busca el conjunto mínimo de ajuste con networkx.
@@ -57,8 +57,12 @@ No es un cuarto producto: es la base para medir efectos sin confundir causa con 
 - `POST /api/v1/causal/dag/identify` — dice si el efecto se puede estimar con las variables
   observadas (criterio de puerta trasera), por cuáles ajustar, y revisa un ajuste propuesto.
 
-No reciben datos, no estiman efectos y no guardan nada. DynamicPricing y LeadMatch todavía
-no los usan.
+- `POST /api/v1/causal/effects` — estima el efecto promedio de un tratamiento 0/1 con AIPW y
+  ajuste cruzado (`estimation.py`), por las variables que indica el grafo. Devuelve también
+  solapamiento, balance, placebo, control negativo opcional y E-value. Si el efecto no es
+  identificable o los grupos no son comparables, responde 422 en vez de un número.
+
+Nada se guarda. DynamicPricing y LeadMatch todavía no usan este módulo.
 
 ## Multi-tenant: empresas y datasets
 
@@ -163,7 +167,7 @@ app/
   cases/
     dynamic_pricing/   # schemas.py, elasticity.py, optimizer.py, service.py, router.py
     smart_route/       # schemas.py, solver.py, service.py, router.py
-    causal/            # schemas.py, graph.py, service.py, router.py
+    causal/            # schemas.py, graph.py, service.py, estimation.py, effects.py, router.py
     lead_match/         # schemas.py, scoring.py, train.py, matching.py, service.py, router.py
   main.py        # instancia FastAPI, monta todos los routers
 scripts/
@@ -372,6 +376,7 @@ aparte e indicar la URL de la API en el campo correspondiente.
 | DynamicPricing | 500 SKU; 5.000 eventos de compra por SKU | 422 |
 | SmartRoute | 100 paradas y 100 vehículos | 422 |
 | Grafos causales | 50 variables y 500 flechas | 422 |
+| Estimar un efecto | 50 observaciones por grupo a 50.000 en total; 10 pedidos por minuto | 422; 429 |
 | LeadMatch | 1.000 leads, 200 vendedores, 2.000.000 de combinaciones lead x cupo | 422 |
 
 También dan 422 los números fuera de rango: más de 1.000.000.000 de unidades (stock o
