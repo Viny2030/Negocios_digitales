@@ -13,7 +13,7 @@ Dos componentes algorítmicos separados, cada uno con su propio módulo:
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.common import ID_MAXIMO
+from app.schemas.common import ID_MAXIMO, Texto
 
 # Infinity y NaN se rechazan con 422: con un modelo entrenado, sklearn falla ante un
 # infinito y el pedido terminaba en 500 (ver el mismo criterio en dynamic_pricing/schemas.py).
@@ -35,7 +35,7 @@ MAX_COMPANY_SIZE = 10_000_000
 class LeadFeatures(BaseModel):
     model_config = _SOLO_NUMEROS_FINITOS
 
-    lead_id: str
+    lead_id: Texto
     origin: str = Field(..., description="Canal de origen del lead, ej. 'paid_ads', 'organic', 'referral'")
     time_on_site_minutes: float = Field(..., ge=0, le=MAX_TIME_ON_SITE_MINUTES)
     company_size: int = Field(
@@ -46,7 +46,7 @@ class LeadFeatures(BaseModel):
 class SalesRep(BaseModel):
     model_config = _SOLO_NUMEROS_FINITOS
 
-    rep_id: str
+    rep_id: Texto
     capacity: int = Field(..., ge=0, description="Cuántos leads puede tomar este vendedor en esta ronda")
     historical_close_rate: float = Field(
         default=0.5, ge=0, le=1, description="Tasa de cierre histórica del vendedor, la maneja el CRM del cliente"

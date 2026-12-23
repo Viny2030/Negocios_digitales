@@ -14,7 +14,13 @@ __pycache__/
 *.pyc
 .pytest_cache
 .ruff_cache
+.hypothesis
 .pre-commit-config.yaml
+
+# Notas y volcados del código para herramientas de IA: la API no los usa.
+.claude
+CLAUDE.md
+repomix-*.xml
 
 tests/
 scripts/

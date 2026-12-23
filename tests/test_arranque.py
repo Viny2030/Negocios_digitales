@@ -19,7 +19,15 @@ from app.main import app
 from config import Settings, get_settings, verificar_produccion
 
 POSTGRES_URL = os.environ.get("PRUEBAS_POSTGRES_URL")
-REVISIONES = ["2bbd6bf8f4b4", "a7e58d890372", "9db23681f9ee", "8324e3a86121", "c41f7a2e9b10", "d5e8a1c3f7b2"]
+REVISIONES = [
+    "2bbd6bf8f4b4",
+    "a7e58d890372",
+    "9db23681f9ee",
+    "8324e3a86121",
+    "c41f7a2e9b10",
+    "d5e8a1c3f7b2",
+    "e7b3d9f2a4c6",
+]
 
 
 @pytest.fixture()

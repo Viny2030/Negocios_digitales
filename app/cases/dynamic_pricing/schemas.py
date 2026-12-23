@@ -17,6 +17,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
+from app.schemas.common import Texto
+
 # El JSON que acepta Python admite Infinity y NaN, y pydantic los deja pasar por defecto
 # (ge/gt no rechazan +Infinity). Llegaban al optimizador y terminaban en un 500 o en una
 # respuesta con null donde el contrato promete números: se rechazan con 422 en la entrada.
@@ -69,7 +71,7 @@ class PurchaseEvent(BaseModel):
 class SkuPricingRequest(BaseModel):
     model_config = _SOLO_NUMEROS_FINITOS
 
-    sku_id: str
+    sku_id: Texto
     base_cost: float = Field(..., ge=PRECIO_MINIMO, le=PRECIO_MAXIMO, description="Costo unitario del SKU")
     current_price: float = Field(..., ge=PRECIO_MINIMO, le=PRECIO_MAXIMO)
     stock: int = Field(

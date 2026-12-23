@@ -62,7 +62,13 @@ No es un cuarto producto: es la base para medir efectos sin confundir causa con 
   solapamiento, balance, placebo, control negativo opcional y E-value. Si el efecto no es
   identificable o los grupos no son comparables, responde 422 en vez de un número.
 
-Nada se guarda. DynamicPricing y LeadMatch no usan este módulo: DynamicPricing ajusta por el
+- `/api/v1/causal/graphs` (POST, GET, DELETE) — guarda grafos con nombre y versión, para usar
+  `graph_id` en vez de `dag`. Un cambio crea una versión nueva.
+- `/api/v1/causal/runs` (GET, DELETE) — las estimaciones pedidas con `save: true`: grafo,
+  parámetros, resultado y una huella SHA-256 de los datos.
+
+Los datos nunca se guardan (`storage.py`). Si un cambio en `estimation.py` altera resultados, hay
+que subir `METHOD_VERSION`. DynamicPricing y LeadMatch no usan este módulo: DynamicPricing ajusta por el
 `context` que trae cada evento, y `/causal/dag/identify` ayuda a elegir qué incluir ahí.
 
 ## Multi-tenant: empresas y datasets
@@ -161,14 +167,14 @@ rate_limit.py                          # rate limiting por API key (slowapi)
 migrar.py                              # deja la base en la última versión del esquema
 app/
   middleware.py  # tope de tamaño del cuerpo de cada pedido
-  models/        # ORM: Company, Dataset
+  models/        # ORM: Company, Dataset, CausalGraph, CausalRun
   schemas/       # Pydantic compartidos (CompanyCreate/Out, DatasetOut)
   services/      # dataset_ingestion.py: guardado/hash/activación de datasets
   api/v1/        # router raíz + endpoints de companies y datasets
   cases/
     dynamic_pricing/   # schemas.py, elasticity.py, optimizer.py, service.py, router.py
     smart_route/       # schemas.py, solver.py, service.py, router.py
-    causal/            # schemas.py, graph.py, service.py, estimation.py, effects.py, router.py
+    causal/            # schemas.py, graph.py, service.py, estimation.py, effects.py, storage.py, router.py
     lead_match/         # schemas.py, scoring.py, train.py, matching.py, service.py, router.py
   main.py        # instancia FastAPI, monta todos los routers
 scripts/
@@ -376,8 +382,8 @@ aparte e indicar la URL de la API en el campo correspondiente.
 | Cuerpo JSON | 10 MB (`MAX_JSON_BODY_BYTES`) | 413 |
 | DynamicPricing | 500 SKU; 5.000 eventos de compra por SKU; 10 variables de contexto | 422 |
 | SmartRoute | 100 paradas y 100 vehículos | 422 |
-| Grafos causales | 50 variables y 500 flechas | 422 |
-| Estimar un efecto | 50 observaciones por grupo a 50.000 en total; 10 pedidos por minuto | 422; 429 |
+| Grafos causales | 50 variables y 500 flechas; 200 versiones guardadas por empresa | 422; 409 |
+| Estimar un efecto | 50 observaciones por grupo a 50.000 en total; 10 pedidos por minuto; 500 guardadas por empresa | 422; 429; 409 |
 | LeadMatch | 1.000 leads, 200 vendedores, 2.000.000 de combinaciones lead x cupo | 422 |
 
 También dan 422 los números fuera de rango: más de 1.000.000.000 de unidades (stock o

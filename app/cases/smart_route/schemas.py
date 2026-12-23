@@ -11,6 +11,8 @@ combinatoria resuelto de punta a punta con los datos que trae (ver solver.py).
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.common import Texto
+
 # Infinity y NaN se rechazan con 422 (ver el mismo criterio en dynamic_pricing/schemas.py).
 _SOLO_NUMEROS_FINITOS = ConfigDict(allow_inf_nan=False)
 
@@ -29,7 +31,7 @@ class GeoPoint(BaseModel):
 class Stop(BaseModel):
     model_config = _SOLO_NUMEROS_FINITOS
 
-    stop_id: str
+    stop_id: Texto
     location: GeoPoint
     demand: float = Field(..., ge=0, description="Peso/volumen que ocupa en el vehículo")
     time_window_start_min: int = Field(
@@ -53,7 +55,7 @@ class Stop(BaseModel):
 class Vehicle(BaseModel):
     model_config = _SOLO_NUMEROS_FINITOS
 
-    vehicle_id: str
+    vehicle_id: Texto
     capacity: float = Field(..., gt=0)
     average_speed_kmh: float = Field(default=30.0, gt=0)
     max_route_duration_min: float = Field(default=480.0, gt=0)

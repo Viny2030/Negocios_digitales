@@ -33,12 +33,14 @@ _ALEMBIC_INI = Path(__file__).resolve().parent / "alembic.ini"
 
 # Revisiones de la cadena, de la más vieja a la más nueva:
 #   2bbd6bf8f4b4 -> a7e58d890372 -> 9db23681f9ee -> 8324e3a86121 -> c41f7a2e9b10 -> d5e8a1c3f7b2
+#   -> e7b3d9f2a4c6
 REV_INICIAL = "2bbd6bf8f4b4"  # companies.api_key en claro; datasets sin content_hash
 REV_CONTENT_HASH = "a7e58d890372"  # datasets.content_hash
 REV_ALERT_TICKETS = "9db23681f9ee"  # tabla alert_tickets
 REV_PIVOT = "8324e3a86121"  # enum casetype solo con lead_match (visible solo en PostgreSQL)
 REV_HASH_API_KEY = "c41f7a2e9b10"  # companies.api_key_hash (sin api_key)
 REV_EMAIL_UNICO = "d5e8a1c3f7b2"  # índice único en companies.contact_email
+REV_CAUSAL = "e7b3d9f2a4c6"  # tablas causal_graphs y causal_runs
 
 
 def _config() -> Config:
@@ -76,6 +78,8 @@ def detectar_revision(inspector: sa.Inspector) -> str:
     columnas_companies = {c["name"] for c in inspector.get_columns("companies")}
     columnas_datasets = {c["name"] for c in inspector.get_columns("datasets")}
 
+    if "causal_runs" in tablas:
+        return REV_CAUSAL
     if "api_key_hash" in columnas_companies:
         return REV_EMAIL_UNICO if _email_es_unico(inspector) else REV_HASH_API_KEY
     if "alert_tickets" in tablas:

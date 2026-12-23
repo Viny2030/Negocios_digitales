@@ -2,6 +2,7 @@
 cliente detrás de un proxy."""
 
 import io
+import json
 
 import pytest
 from fastapi import Request
@@ -127,3 +128,26 @@ def test_el_limite_de_altas_es_por_cliente_y_no_por_proxy(client, monkeypatch):
         return client.post("/api/v1/companies", json=datos, headers={"X-Real-IP": ip}).status_code
 
     assert [alta(1, "1.1.1.1"), alta(2, "1.1.1.1"), alta(3, "2.2.2.2")] == [201, 429, 201]
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("companies", {"name": "\ud800", "contact_email": "a@empresa.com"}),
+        (
+            "dynamic-pricing/price",
+            {"skus": [{"sku_id": "\ud800", "base_cost": 1, "current_price": 2, "stock": 1}]},
+        ),
+        ("smart-route/plan-routes", {"stops": [{"stop_id": "\ud800"}]}),
+        ("lead-match/match", {"leads": [{"lead_id": "\ud800"}]}),
+        ("causal/effects", {"data": {"z": ["\ud800"], "t": [1]}}),
+        ("causal/dag/validate", {"nodes": [{"name": "a", "\ud800": 1}, {"observed": True, "\ud800": 1}]}),
+    ],
+)
+def test_medio_caracter_unicode_da_422(client, headers, path, body):
+    """El 422 repite el valor recibido, y no se podía escribir en la respuesta: daba 500."""
+    resp = client.post(
+        f"/api/v1/{path}", headers={**headers, "Content-Type": "application/json"}, content=json.dumps(body)
+    )
+    assert resp.status_code == 422
+    assert path == "causal/dag/validate" or "unicode" in resp.text.lower()

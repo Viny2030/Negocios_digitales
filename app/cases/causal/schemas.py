@@ -1,5 +1,5 @@
 """
-Grafos causales: contratos de /causal/dag/validate y /causal/dag/identify.
+Contratos de /causal: grafos, estimación de efectos y lo que se guarda de cada uno.
 
 El cliente describe qué variable causa a cuál y la API responde si con eso se puede estimar
 un efecto y ajustando por qué variables. No recibe datos ni estima nada: un grafo por sí
@@ -7,14 +7,30 @@ solo no alcanza para calcular un efecto, y separar los dos pasos obliga a declar
 supuestos antes de ver los resultados.
 """
 
-from typing import Annotated
+import datetime as dt
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from app.schemas.common import ID_MAXIMO, Texto
 
 MAX_NODES = 50
 MAX_EDGES = 500
 
-NodeName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+
+def _storable(value: str) -> str:
+    # PostgreSQL no admite el carácter nulo en texto; SQLite sí, así que en local no fallaría.
+    if "\x00" in value:
+        raise ValueError("no puede contener el carácter nulo")
+    return value
+
+
+NodeName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64), AfterValidator(_storable)
+]
+Label = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), AfterValidator(_storable)
+]
 
 
 class DagNode(BaseModel):
@@ -72,7 +88,22 @@ class DagValidateResponse(BaseModel):
     )
 
 
-class IdentifyRequest(BaseModel):
+class UsesDag(BaseModel):
+    """Un pedido que usa un grafo: lo trae completo (`dag`) o indica uno guardado (`graph_id`)."""
+
+    dag: CausalDag | None = Field(default=None, description="El grafo completo. Mandá esto o graph_id")
+    graph_id: int | None = Field(
+        default=None, ge=1, le=ID_MAXIMO, description="Un grafo guardado con POST /causal/graphs, en vez de dag"
+    )
+
+    @model_validator(mode="after")
+    def _un_solo_grafo(self):
+        if (self.dag is None) == (self.graph_id is None):
+            raise ValueError("mandá dag o graph_id, uno de los dos")
+        return self
+
+
+class IdentifyRequest(UsesDag):
     model_config = ConfigDict(
         json_schema_extra={
             "examples": [
@@ -86,7 +117,6 @@ class IdentifyRequest(BaseModel):
         }
     )
 
-    dag: CausalDag
     treatment: NodeName = Field(description="La variable cuyo efecto se quiere medir")
     outcome: NodeName = Field(description="La variable sobre la que se mide el efecto")
     proposed_adjustment: list[NodeName] | None = Field(
@@ -142,7 +172,7 @@ MAX_CATEGORIES = 20
 # Más allá de esto los cálculos pierden precisión o desbordan.
 MAX_ABS_VALUE = 1e12
 
-Cell = bool | int | float | str | None
+Cell = bool | int | float | Texto | None
 
 
 def _example_data() -> dict[str, list]:
@@ -158,7 +188,7 @@ def _example_data() -> dict[str, list]:
     return data
 
 
-class EffectRequest(BaseModel):
+class EffectRequest(UsesDag):
     model_config = ConfigDict(
         allow_inf_nan=False,
         json_schema_extra={
@@ -180,7 +210,6 @@ class EffectRequest(BaseModel):
         },
     )
 
-    dag: CausalDag
     treatment: NodeName = Field(description="La variable cuyo efecto se mide. En los datos: 0/1 o true/false")
     outcome: NodeName = Field(description="El resultado: numérico, o 0/1")
     data: dict[NodeName, list[Cell]] = Field(
@@ -202,6 +231,12 @@ class EffectRequest(BaseModel):
         "ventas del período anterior). Si aparece un efecto, queda confusión sin controlar.",
     )
     seed: int = Field(default=0, ge=0, le=2**32 - 1, description="Con la misma semilla, el mismo resultado")
+    save: bool = Field(
+        default=False,
+        description="True guarda el resultado, el grafo y los parámetros. Los datos no se guardan, solo una "
+        "huella. Los nombres de las variables y de sus categorías sí quedan guardados.",
+    )
+    label: Label | None = Field(default=None, description="Opcional: un nombre para reconocer lo guardado")
 
 
 class OverlapDiagnostic(BaseModel):
@@ -246,6 +281,7 @@ class EffectDiagnostics(BaseModel):
 
 
 class EffectResponse(BaseModel):
+    run_id: int | None = Field(default=None, description="Id de la estimación guardada, si se pidió con save")
     ate: float = Field(
         description="Efecto promedio del tratamiento, en unidades del resultado (en puntos de probabilidad si es 0/1)"
     )
@@ -260,3 +296,55 @@ class EffectResponse(BaseModel):
     rows_dropped: int = Field(description="Observaciones descartadas por tener algún dato vacío")
     diagnostics: EffectDiagnostics
     warnings: list[str]
+
+
+# ---------------------------------------- Guardado (/causal/graphs y /causal/runs)
+
+
+class GraphCreate(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"name": "Ventas y precio", "dag": EJEMPLO_DAG}]})
+
+    name: Label = Field(description="Si ya existe, se crea la versión siguiente")
+    dag: CausalDag
+
+
+class GraphSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    version: int
+    created_at: dt.datetime
+
+
+class GraphOut(GraphSummary):
+    dag: CausalDag
+
+
+class RunSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    label: str | None
+    graph_id: int | None = Field(description="None si el pedido trajo el grafo en vez de un graph_id")
+    treatment: str
+    outcome: str
+    ate: float
+    ci_low: float
+    ci_high: float
+    n: int
+    warning_count: int
+    data_fingerprint: str = Field(
+        description="SHA-256 de las columnas usadas. Si dos estimaciones la comparten, usaron los mismos "
+        "datos en el mismo orden"
+    )
+    method_version: str = Field(
+        description="Versión del cálculo. Con el mismo pedido, los mismos datos y la misma versión, el "
+        "resultado es el mismo"
+    )
+    created_at: dt.datetime
+
+
+class RunOut(RunSummary):
+    request: dict[str, Any] = Field(description="El pedido, con el grafo usado y sin los datos")
+    result: dict[str, Any] = Field(description="La respuesta que dio /causal/effects")
