@@ -584,8 +584,8 @@ BODY_ES = """
 <tr><td>Pedidos por IP</td><td>600 por minuto. <code>/health</code> no cuenta, para que un monitor pueda consultarla seguido</td></tr>
 <tr><td>Altas y cambios de clave por IP</td><td>10 por hora cada uno</td></tr>
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
-<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000</td></tr>
-<tr><td>SmartRoute</td><td>100 paradas y 100 vehículos</td></tr>
+<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000; hasta 1.000.000.000 de unidades en stock o ventas</td></tr>
+<tr><td>SmartRoute</td><td>100 paradas y 100 vehículos; horarios de hasta 10.000.000 de minutos</td></tr>
 <tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo; <code>time_on_site_minutes</code> hasta 10.080 (una semana) y <code>company_size</code> hasta 10.000.000, también en el histórico para entrenar</td></tr>
 </table></div>
 <div class="table"><table>
@@ -629,11 +629,12 @@ BODY_ES = """
 <p>Para quien instala la plataforma. Requiere Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
-alembic upgrade head
+python migrar.py
 uvicorn app.main:app</code></pre>
 <ul>
-<li><strong>Base existente:</strong> hacé un backup y corré <code>alembic upgrade head</code> antes de arrancar la versión nueva. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir. Si dos empresas comparten email (sin distinguir mayúsculas), la migración se detiene sin cambios y lista los repetidos.</li>
-<li><strong>Detrás de un proxy o PaaS:</strong> definí <code>TRUSTED_PROXY_HOPS</code> (ver <code>.env.example</code>). Si no, todos los clientes comparten los límites por IP.</li>
+<li><strong>Base existente:</strong> hacé un backup y corré <code>python migrar.py</code> antes de arrancar la versión nueva; la imagen de Docker lo hace sola. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir. Si dos empresas comparten email (sin distinguir mayúsculas), la migración se detiene sin cambios y lista los repetidos.</li>
+<li><strong>Producción:</strong> con <code>ENV=production</code>, que la imagen de Docker ya trae, la API no arranca sin PostgreSQL o sin una carpeta <code>storage/</code> escribible. <code>/health</code> responde 503 si la base no contesta.</li>
+<li><strong>Detrás de un proxy o PaaS:</strong> definí <code>CLIENT_IP_HEADER</code> o <code>TRUSTED_PROXY_HOPS</code> (ver <code>.env.example</code>). Si no, todos los clientes comparten los límites por IP.</li>
 <li><strong>Archivos:</strong> los datasets y modelos se guardan en <code>storage/</code>. En un PaaS, montá ahí un volumen persistente o se perderán al redesplegar.</li>
 <li><strong>Cuotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> y <code>MAX_MODEL_VERSIONS</code> cambian los topes por empresa.</li>
 <li><strong>Varias instancias:</strong> los contadores de límites están en memoria de cada proceso. Para compartirlos hace falta un almacenamiento común, como Redis.</li>
@@ -818,8 +819,8 @@ BODY_EN = """
 <tr><td>Requests per IP</td><td>600 per minute. <code>/health</code> does not count, so a monitor can poll it often</td></tr>
 <tr><td>Sign-ups and key changes per IP</td><td>10 per hour each</td></tr>
 <tr><td>Size</td><td>25 MB per file and 10 MB per JSON request</td></tr>
-<tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; prices and costs between 0.0001 and 1,000,000,000</td></tr>
-<tr><td>SmartRoute</td><td>100 stops and 100 vehicles</td></tr>
+<tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; prices and costs between 0.0001 and 1,000,000,000; up to 1,000,000,000 units in stock or sales</td></tr>
+<tr><td>SmartRoute</td><td>100 stops and 100 vehicles; times up to 10,000,000 minutes</td></tr>
 <tr><td>LeadMatch</td><td>1,000 leads, 200 sales reps and 2,000,000 lead-by-slot combinations; <code>time_on_site_minutes</code> up to 10,080 (one week) and <code>company_size</code> up to 10,000,000, also in the training history</td></tr>
 </table></div>
 <div class="table"><table>
@@ -863,11 +864,12 @@ BODY_EN = """
 <p>For whoever installs the platform. Requires Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
-alembic upgrade head
+python migrar.py
 uvicorn app.main:app</code></pre>
 <ul>
-<li><strong>Existing database:</strong> back it up and run <code>alembic upgrade head</code> before starting the new version. Keys already issued keep working, but that migration cannot be reverted. If two companies share an email (case-insensitive), the migration stops without changes and lists the duplicates.</li>
-<li><strong>Behind a proxy or PaaS:</strong> set <code>TRUSTED_PROXY_HOPS</code> (see <code>.env.example</code>). Otherwise, all clients share the per-IP limits.</li>
+<li><strong>Existing database:</strong> back it up and run <code>python migrar.py</code> before starting the new version; the Docker image does this by itself. Keys already issued keep working, but that migration cannot be reverted. If two companies share an email (case-insensitive), the migration stops without changes and lists the duplicates.</li>
+<li><strong>Production:</strong> with <code>ENV=production</code>, which the Docker image already sets, the API does not start without PostgreSQL or a writable <code>storage/</code> folder. <code>/health</code> returns 503 if the database does not answer.</li>
+<li><strong>Behind a proxy or PaaS:</strong> set <code>CLIENT_IP_HEADER</code> or <code>TRUSTED_PROXY_HOPS</code> (see <code>.env.example</code>). Otherwise, all clients share the per-IP limits.</li>
 <li><strong>Files:</strong> datasets and models are stored in <code>storage/</code>. On a PaaS, mount a persistent volume there or they will be lost on redeploy.</li>
 <li><strong>Quotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> and <code>MAX_MODEL_VERSIONS</code> change the per-company limits.</li>
 <li><strong>Multiple instances:</strong> limit counters live in each process's memory. Sharing them requires common storage such as Redis.</li>

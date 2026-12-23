@@ -19,6 +19,8 @@ entrenó un modelo (ver app/cases/lead_match/scoring.py).
 import math
 from dataclasses import dataclass
 
+from app.cases.dynamic_pricing.schemas import UNIDADES_MAXIMAS
+
 MIN_OBSERVATIONS_FOR_FIT = 4
 DEFAULT_ELASTICITY = -1.2
 DEFAULT_LOG_INTERCEPT_QUANTITY_AT_PRICE_1 = 3.0  # log(exp(3)) ~= 20 unidades vendidas a price=1 como ancla
@@ -38,7 +40,10 @@ class ElasticityModel:
         # pero para precios muy altos puede predecir fracciones de unidad -- eso
         # está bien para el objetivo de optimización (es una expectativa, no un
         # conteo), no hace falta redondear acá.
-        return max(math.exp(log_q), 0.0)
+        # Techo en el máximo de unidades que admite el esquema: con una pendiente muy empinada,
+        # un precio lejos de los observados daba un exponente enorme y math.exp desbordaba
+        # (OverflowError -> 500). El stock nunca supera ese techo, así que no recorta nada real.
+        return math.exp(min(log_q, math.log(UNIDADES_MAXIMAS)))
 
 
 def fit_elasticity(events: list[tuple[float, int]]) -> ElasticityModel:

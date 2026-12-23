@@ -258,8 +258,8 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <tr><td>Pedidos por IP</td><td>600 por minuto. <code>/health</code> no cuenta, para que un monitor pueda consultarla seguido</td></tr>
 <tr><td>Altas y cambios de clave por IP</td><td>10 por hora cada uno</td></tr>
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
-<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000</td></tr>
-<tr><td>SmartRoute</td><td>100 paradas y 100 vehículos</td></tr>
+<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000; hasta 1.000.000.000 de unidades en stock o ventas</td></tr>
+<tr><td>SmartRoute</td><td>100 paradas y 100 vehículos; horarios de hasta 10.000.000 de minutos</td></tr>
 <tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo; <code>time_on_site_minutes</code> hasta 10.080 (una semana) y <code>company_size</code> hasta 10.000.000, también en el histórico para entrenar</td></tr>
 </table></div>
 <div class="table"><table>
@@ -303,11 +303,12 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <p>Para quien instala la plataforma. Requiere Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
-alembic upgrade head
+python migrar.py
 uvicorn app.main:app</code></pre>
 <ul>
-<li><strong>Base existente:</strong> hacé un backup y corré <code>alembic upgrade head</code> antes de arrancar la versión nueva. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir. Si dos empresas comparten email (sin distinguir mayúsculas), la migración se detiene sin cambios y lista los repetidos.</li>
-<li><strong>Detrás de un proxy o PaaS:</strong> definí <code>TRUSTED_PROXY_HOPS</code> (ver <code>.env.example</code>). Si no, todos los clientes comparten los límites por IP.</li>
+<li><strong>Base existente:</strong> hacé un backup y corré <code>python migrar.py</code> antes de arrancar la versión nueva; la imagen de Docker lo hace sola. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir. Si dos empresas comparten email (sin distinguir mayúsculas), la migración se detiene sin cambios y lista los repetidos.</li>
+<li><strong>Producción:</strong> con <code>ENV=production</code>, que la imagen de Docker ya trae, la API no arranca sin PostgreSQL o sin una carpeta <code>storage/</code> escribible. <code>/health</code> responde 503 si la base no contesta.</li>
+<li><strong>Detrás de un proxy o PaaS:</strong> definí <code>CLIENT_IP_HEADER</code> o <code>TRUSTED_PROXY_HOPS</code> (ver <code>.env.example</code>). Si no, todos los clientes comparten los límites por IP.</li>
 <li><strong>Archivos:</strong> los datasets y modelos se guardan en <code>storage/</code>. En un PaaS, montá ahí un volumen persistente o se perderán al redesplegar.</li>
 <li><strong>Cuotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> y <code>MAX_MODEL_VERSIONS</code> cambian los topes por empresa.</li>
 <li><strong>Varias instancias:</strong> los contadores de límites están en memoria de cada proceso. Para compartirlos hace falta un almacenamiento común, como Redis.</li>

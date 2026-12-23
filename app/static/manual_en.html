@@ -258,8 +258,8 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <tr><td>Requests per IP</td><td>600 per minute. <code>/health</code> does not count, so a monitor can poll it often</td></tr>
 <tr><td>Sign-ups and key changes per IP</td><td>10 per hour each</td></tr>
 <tr><td>Size</td><td>25 MB per file and 10 MB per JSON request</td></tr>
-<tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; prices and costs between 0.0001 and 1,000,000,000</td></tr>
-<tr><td>SmartRoute</td><td>100 stops and 100 vehicles</td></tr>
+<tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; prices and costs between 0.0001 and 1,000,000,000; up to 1,000,000,000 units in stock or sales</td></tr>
+<tr><td>SmartRoute</td><td>100 stops and 100 vehicles; times up to 10,000,000 minutes</td></tr>
 <tr><td>LeadMatch</td><td>1,000 leads, 200 sales reps and 2,000,000 lead-by-slot combinations; <code>time_on_site_minutes</code> up to 10,080 (one week) and <code>company_size</code> up to 10,000,000, also in the training history</td></tr>
 </table></div>
 <div class="table"><table>
@@ -303,11 +303,12 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <p>For whoever installs the platform. Requires Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
-alembic upgrade head
+python migrar.py
 uvicorn app.main:app</code></pre>
 <ul>
-<li><strong>Existing database:</strong> back it up and run <code>alembic upgrade head</code> before starting the new version. Keys already issued keep working, but that migration cannot be reverted. If two companies share an email (case-insensitive), the migration stops without changes and lists the duplicates.</li>
-<li><strong>Behind a proxy or PaaS:</strong> set <code>TRUSTED_PROXY_HOPS</code> (see <code>.env.example</code>). Otherwise, all clients share the per-IP limits.</li>
+<li><strong>Existing database:</strong> back it up and run <code>python migrar.py</code> before starting the new version; the Docker image does this by itself. Keys already issued keep working, but that migration cannot be reverted. If two companies share an email (case-insensitive), the migration stops without changes and lists the duplicates.</li>
+<li><strong>Production:</strong> with <code>ENV=production</code>, which the Docker image already sets, the API does not start without PostgreSQL or a writable <code>storage/</code> folder. <code>/health</code> returns 503 if the database does not answer.</li>
+<li><strong>Behind a proxy or PaaS:</strong> set <code>CLIENT_IP_HEADER</code> or <code>TRUSTED_PROXY_HOPS</code> (see <code>.env.example</code>). Otherwise, all clients share the per-IP limits.</li>
 <li><strong>Files:</strong> datasets and models are stored in <code>storage/</code>. On a PaaS, mount a persistent volume there or they will be lost on redeploy.</li>
 <li><strong>Quotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> and <code>MAX_MODEL_VERSIONS</code> change the per-company limits.</li>
 <li><strong>Multiple instances:</strong> limit counters live in each process's memory. Sharing them requires common storage such as Redis.</li>

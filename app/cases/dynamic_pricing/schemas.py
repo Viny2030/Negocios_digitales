@@ -29,6 +29,10 @@ _SOLO_NUMEROS_FINITOS = ConfigDict(allow_inf_nan=False)
 PRECIO_MINIMO = 0.0001
 PRECIO_MAXIMO = 1_000_000_000.0
 
+# Tope de unidades (stock y ventas): un entero de JSON no tiene límite, y uno enorme fallaba al
+# pasar a float (OverflowError -> 500).
+UNIDADES_MAXIMAS = 1_000_000_000
+
 
 class PricingObjective(str, Enum):
     margin = "margin"  # maximizar beneficio esperado (precio - costo) * demanda
@@ -42,7 +46,7 @@ class PurchaseEvent(BaseModel):
     model_config = _SOLO_NUMEROS_FINITOS
 
     price: float = Field(..., ge=PRECIO_MINIMO, le=PRECIO_MAXIMO)
-    quantity_sold: int = Field(..., ge=0)
+    quantity_sold: int = Field(..., ge=0, le=UNIDADES_MAXIMAS)
 
 
 class SkuPricingRequest(BaseModel):
@@ -54,6 +58,7 @@ class SkuPricingRequest(BaseModel):
     stock: int = Field(
         ...,
         ge=0,
+        le=UNIDADES_MAXIMAS,
         description="Unidades disponibles. Limita la cantidad esperada: no se puede vender más que esto. "
         "Se compara con la demanda estimada, así que debe referirse al mismo período que purchase_events.",
     )

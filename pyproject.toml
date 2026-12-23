@@ -27,4 +27,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "config", "database", "security", "model_registry", "rate_limit"]
+known-first-party = ["app", "config", "database", "security", "model_registry", "rate_limit", "migrar"]
+
+[tool.pytest.ini_options]
+markers = ["postgres: CI lo corre además contra PostgreSQL (ver tests/test_arranque.py)"]

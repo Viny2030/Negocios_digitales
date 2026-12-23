@@ -20,7 +20,7 @@ from hypothesis import HealthCheck, given, reject, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from app.cases.dynamic_pricing.schemas import PRECIO_MAXIMO, PRECIO_MINIMO, PricingRequest
+from app.cases.dynamic_pricing.schemas import PRECIO_MAXIMO, PRECIO_MINIMO, UNIDADES_MAXIMAS, PricingRequest
 from app.cases.dynamic_pricing.service import price_skus
 from app.cases.lead_match.matching import match_leads
 from app.cases.lead_match.schemas import MAX_COMPANY_SIZE, MAX_TIME_ON_SITE_MINUTES, MatchRequest
@@ -41,7 +41,7 @@ AJUSTES = settings(
 # solo pide > 0 o >= 0, así que la API los acepta y el motor tiene que soportarlos.
 positivos = st.floats(min_value=0, exclude_min=True, allow_nan=False, allow_infinity=False)
 no_negativos = st.floats(min_value=0, allow_nan=False, allow_infinity=False)
-enteros_no_negativos = st.integers(min_value=0, max_value=2**63 - 1)
+enteros_no_negativos = st.integers(min_value=0, max_value=UNIDADES_MAXIMAS)
 ids = st.text(alphabet="abcdefghij0123456789", min_size=1, max_size=6)
 
 

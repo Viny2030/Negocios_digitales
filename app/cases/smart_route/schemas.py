@@ -14,6 +14,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 # Infinity y NaN se rechazan con 422 (ver el mismo criterio en dynamic_pricing/schemas.py).
 _SOLO_NUMEROS_FINITOS = ConfigDict(allow_inf_nan=False)
 
+# Tope de las ventanas horarias (unos 19 años): un entero de JSON no tiene límite, y uno enorme
+# fallaba al compararlo con un float (OverflowError -> 500).
+MINUTOS_MAXIMOS = 10_000_000
+
 
 class GeoPoint(BaseModel):
     model_config = _SOLO_NUMEROS_FINITOS
@@ -29,9 +33,14 @@ class Stop(BaseModel):
     location: GeoPoint
     demand: float = Field(..., ge=0, description="Peso/volumen que ocupa en el vehículo")
     time_window_start_min: int = Field(
-        ..., ge=0, description="Minutos desde el inicio del turno en que se abre la ventana"
+        ...,
+        ge=0,
+        le=MINUTOS_MAXIMOS,
+        description="Minutos desde el inicio del turno en que se abre la ventana",
     )
-    time_window_end_min: int = Field(..., description="Minutos desde el inicio del turno en que cierra")
+    time_window_end_min: int = Field(
+        ..., le=MINUTOS_MAXIMOS, description="Minutos desde el inicio del turno en que cierra"
+    )
     service_time_min: float = Field(default=5.0, ge=0, description="Minutos que toma la parada en sí")
 
     @model_validator(mode="after")
