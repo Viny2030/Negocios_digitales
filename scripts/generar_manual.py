@@ -21,7 +21,16 @@ STATIC_DIR = Path(__file__).resolve().parents[1] / "app" / "static"
 # Grafos: posición y tipo de cada nodo (id, x, y, ancho, alto, tipo) y conexiones.
 # ---------------------------------------------------------------------------------------
 _COL = (50, 290, 530, 770)
-_ROW = {"pricing": 140, "route": 240, "upload": 340, "train": 440, "match": 540, "graphs": 640, "effects": 740}
+_ROW = {
+    "pricing": 140,
+    "route": 240,
+    "upload": 340,
+    "train": 440,
+    "match": 540,
+    "graphs": 640,
+    "effects": 740,
+    "experiments": 840,
+}
 _W, _H = 200, 58
 
 FLOW_NODES = [
@@ -56,6 +65,10 @@ FLOW_NODES = [
     ("adjustment", _COL[1], _ROW["effects"], _W, _H, "process"),
     ("estimation", _COL[2], _ROW["effects"], _W, _H, "process"),
     ("effect", _COL[3], _ROW["effects"], _W, _H, "output"),
+    ("experiments_ep", _COL[0], _ROW["experiments"], _W, _H, "endpoint"),
+    ("sample_size", _COL[1], _ROW["experiments"], _W, _H, "process"),
+    ("comparison", _COL[2], _ROW["experiments"], _W, _H, "process"),
+    ("verdict", _COL[3], _ROW["experiments"], _W, _H, "output"),
 ]
 
 
@@ -78,6 +91,7 @@ FLOW_EDGES = [
     *_lane_edges(_ROW["match"], 4),
     *_lane_edges(_ROW["graphs"], 3),
     *_lane_edges(_ROW["effects"], 4),
+    *_lane_edges(_ROW["experiments"], 4),
     # El entrenamiento lee el CSV y el scoring usa el modelo vigente.
     f"M{_COL[2] + 40} {_ROW['upload'] + _H} L{_COL[1] + _W - 40} {_ROW['train']}",
     f"M{_COL[2] + 40} {_ROW['train'] + _H} L{_COL[1] + _W - 40} {_ROW['match']}",
@@ -86,7 +100,7 @@ FLOW_EDGES = [
     f"M{_COL[2] + _W - 40} {_ROW['effects']} L{_COL[3] + 40} {_ROW['graphs'] + _H}",
 ]
 FLOW_LABELS = [("reads", 575, 428), ("current", 615, 528), ("uses_graph", 602, 728), ("if_save", 850, 728)]
-FLOW_VIEWBOX = (1020, 820)
+FLOW_VIEWBOX = (1020, 920)
 
 INFO_NODES = [
     ("company", 30, 30, 270, 104, "store"),
@@ -98,10 +112,11 @@ INFO_NODES = [
     ("unused_cols", 740, 290, 270, 72, "muted"),
     ("graph", 30, 385, 270, 88, "store"),
     ("run", 385, 385, 270, 104, "store"),
-    ("pricing_in", 30, 575, 235, 72, "input"),
-    ("route_in", 282, 575, 235, 72, "input"),
-    ("match_in", 534, 575, 235, 72, "input"),
-    ("effects_in", 786, 575, 235, 72, "input"),
+    ("pricing_in", 30, 575, 186, 72, "input"),
+    ("route_in", 231, 575, 186, 72, "input"),
+    ("match_in", 432, 575, 186, 72, "input"),
+    ("experiments_in", 633, 575, 186, 72, "input"),
+    ("effects_in", 834, 575, 186, 72, "input"),
 ]
 INFO_EDGES = [
     "M300 82 L385 82",
@@ -115,7 +130,7 @@ INFO_EDGES = [
     "M30 82 L14 82 L14 429 L30 429",
     "M14 429 L14 505 L520 505 L520 489",
     "M300 429 L385 429",
-    "M904 575 L904 437 L655 437",
+    "M927 575 L927 437 L655 437",
 ]
 INFO_LABELS = [
     ("one_to_many", 342, 72),
@@ -165,6 +180,10 @@ GRAPH_TEXT = {
             "adjustment": ("Qué ajustar", ["criterio de puerta trasera"]),
             "estimation": ("Estimación", ["AIPW y diagnósticos"]),
             "effect": ("Efecto", ["con intervalo y avisos"]),
+            "experiments_ep": ("Probar un precio", ["/experiments/plan"]),
+            "sample_size": ("Tamaño y reparto", ["al azar, por grupos"]),
+            "comparison": ("Comparación", ["/experiments/analyze"]),
+            "verdict": ("Conviene o no", ["ventas y ganancia"]),
         },
         "flow_labels": {
             "reads": "lee",
@@ -198,6 +217,7 @@ GRAPH_TEXT = {
             "route_in": ("Datos de SmartRoute", ["depot, stops, vehicles"]),
             "match_in": ("Datos de LeadMatch", ["leads, reps"]),
             "effects_in": ("Datos para estimar", ["data"]),
+            "experiments_in": ("Datos para probar", ["plan, sales"]),
             "graph": ("Grafo causal", ["tabla causal_graphs", "name, version", "variables y flechas"]),
             "run": (
                 "Estimación",
@@ -224,7 +244,7 @@ GRAPH_TEXT = {
             "store": "Dato guardado",
             "output": "Respuesta",
         },
-        "aria_flow": "Grafo de funcionamiento: recorrido de un pedido por los controles, los tres productos y el módulo causal",
+        "aria_flow": "Grafo de funcionamiento: recorrido de un pedido por los controles, los tres productos, el módulo causal y los experimentos",
         "aria_info": "Grafo de información: qué datos guarda la plataforma y cuáles no",
     },
     "en": {
@@ -260,6 +280,10 @@ GRAPH_TEXT = {
             "adjustment": ("What to adjust for", ["back-door criterion"]),
             "estimation": ("Estimation", ["AIPW and diagnostics"]),
             "effect": ("Effect", ["with interval and warnings"]),
+            "experiments_ep": ("Test a price", ["/experiments/plan"]),
+            "sample_size": ("Size and assignment", ["random, by group"]),
+            "comparison": ("Comparison", ["/experiments/analyze"]),
+            "verdict": ("Worth it or not", ["sales and profit"]),
         },
         "flow_labels": {
             "reads": "reads",
@@ -293,6 +317,7 @@ GRAPH_TEXT = {
             "route_in": ("SmartRoute data", ["depot, stops, vehicles"]),
             "match_in": ("LeadMatch data", ["leads, reps"]),
             "effects_in": ("Data to estimate", ["data"]),
+            "experiments_in": ("Data for testing", ["plan, sales"]),
             "graph": ("Causal graph", ["causal_graphs table", "name, version", "variables and arrows"]),
             "run": (
                 "Estimate",
@@ -324,7 +349,7 @@ GRAPH_TEXT = {
             "store": "Stored data",
             "output": "Response",
         },
-        "aria_flow": "Operation graph: how a request moves through the controls, the three products and the causal module",
+        "aria_flow": "Operation graph: how a request moves through the controls, the three products, the causal module and the experiments",
         "aria_info": "Information graph: which data the platform stores and which it does not",
     },
 }
@@ -487,6 +512,7 @@ BODY_ES = """
 <li><a href="#funcionamiento">Cómo funciona</a></li>
 <li><a href="#informacion">Qué datos maneja</a></li>
 <li><a href="#pricing">DynamicPricing</a></li>
+<li><a href="#experimentos">Probar un precio</a></li>
 <li><a href="#route">SmartRoute</a></li>
 <li><a href="#lead">LeadMatch</a></li>
 <li><a href="#causal">Grafos causales</a></li>
@@ -525,7 +551,7 @@ BODY_ES = """
 </section>
 
 <section id="funcionamiento"><h2>3. Cómo funciona</h2>
-<p>Todo pedido pasa primero por cuatro controles, en este orden. Después sigue por una de las siete líneas, según la ruta que se llamó.</p>
+<p>Todo pedido pasa primero por cuatro controles, en este orden. Después sigue por una de las ocho líneas, según la ruta que se llamó.</p>
 <div class="graph">{{FLOW}}</div>{{LEGEND}}
 <h3>Cómo leer el grafo</h3>
 <ul>
@@ -534,11 +560,12 @@ BODY_ES = """
 <li><strong>Carga de datos y Entrenamiento:</strong> son opcionales y solo sirven a LeadMatch. El archivo subido alimenta a la regresión logística, que produce una versión nueva en el registro de modelos.</li>
 <li><strong>LeadMatch:</strong> usa el modelo vigente de la empresa. Si todavía no hay ninguno, puntúa con una fórmula de respaldo y lo avisa con <code>used_default_scoring: true</code>.</li>
 <li><strong>Grafos causales y Estimar un efecto:</strong> el grafo dice por qué variables ajustar y los datos dan el efecto. Podés mandar el grafo en el pedido o guardarlo y usar su <code>graph_id</code>. El resultado se guarda solo si lo pedís.</li>
+<li><strong>Probar un precio:</strong> son dos pedidos. El primero calcula cuántas unidades hacen falta y las reparte; el segundo, cuando terminó el experimento, compara los dos precios (ver <a href="#experimentos">Probar un precio</a>).</li>
 </ul>
 </section>
 
 <section id="informacion"><h2>4. Qué datos maneja</h2>
-<p>La plataforma guarda los datos de la empresa, lo necesario para LeadMatch y los grafos y estimaciones causales que pidas guardar. Lo que se envía a DynamicPricing, a SmartRoute y a <code>/lead-match/match</code>, y los datos para estimar un efecto, se usan para responder y se descartan.</p>
+<p>La plataforma guarda los datos de la empresa, lo necesario para LeadMatch y los grafos y estimaciones causales que pidas guardar. Lo que se envía a DynamicPricing, a SmartRoute y a <code>/lead-match/match</code>, y los datos para probar un precio o estimar un efecto, se usan para responder y se descartan.</p>
 <div class="graph">{{INFO}}</div>
 <h3>Cómo leer el grafo</h3>
 <ul>
@@ -580,6 +607,7 @@ BODY_ES = """
 <ul>
 <li><code>recommended_price</code>: el precio sugerido.</li>
 <li><code>elasticity</code>: cuánto cambian las ventas, en %, por cada 1% que sube el precio. <code>adjusted_for</code> lista el contexto que se tuvo en cuenta.</li>
+<li><code>elasticity_ci_95</code>: entre qué valores puede estar la elasticidad real, con 95% de confianza. Si es muy ancho o llega a cero, los datos no alcanzan: <code>constraints_applied</code> avisa <code>estimacion_debil</code> y conviene <a href="#experimentos">probar el precio</a> antes de aplicarlo.</li>
 <li><code>used_default_elasticity</code>: si es <code>true</code>, no se pudo estimar la demanda; el motivo está en <code>constraints_applied</code>. Se mantiene el precio actual, ajustado solo si rompe una regla, y <code>expected_quantity</code> y <code>expected_profit</code> vienen vacíos. Sin stock también se mantiene el precio.</li>
 <li><code>expected_margin_on_cost_pct</code>: ganancia sobre el costo; es la que se compara con <code>min_margin_pct</code>.</li>
 <li><code>expected_margin_pct</code>: ganancia <strong>sobre el precio</strong>. Con costo 100 y precio 115, el primero da 15% y este, 13%.</li>
@@ -587,7 +615,38 @@ BODY_ES = """
 </ul>
 </section>
 
-<section id="route"><h2>6. SmartRoute</h2>
+<section id="experimentos"><h2>6. Probar un precio</h2>
+<p>El historial de ventas puede engañar: si el precio subió justo en temporada alta, parece que subirlo no cuesta ventas. La forma más confiable de saberlo es un experimento: repartir al azar el precio actual y uno de prueba entre tiendas, zonas o días, y comparar.</p>
+<h3>Paso 1: planificar</h3>
+<p><code>POST /api/v1/experiments/plan</code> dice cuántas unidades hacen falta y qué precio va en cada una. Una unidad es una tienda, una zona o un día. No cambia los precios: eso lo hacés vos.</p>
+<div class="table"><table>
+<tr><th>Campo</th><th>Qué es</th></tr>
+<tr><td><code>base_cost</code>, <code>current_price</code>, <code>test_price</code></td><td>Costo, precio actual y precio a probar, que tiene que respetar <code>min_margin_pct</code> (0.15 si no lo mandás)</td></tr>
+<tr><td><code>units</code></td><td>Las unidades, con <code>unit_id</code> y, opcional, <code>stratum</code>: un grupo de unidades parecidas, como el tamaño de la tienda o el día de la semana. Cada grupo se reparte por mitades.</td></tr>
+<tr><td><code>baseline_sales</code></td><td>Ventas pasadas al precio actual, una por unidad y del mismo largo que en el experimento. Con ellas se calcula cuánto varían las ventas solas. Incluí los ceros.</td></tr>
+<tr><td><code>detectable_change_pct</code></td><td>Opcional: el cambio de ventas más chico que querés detectar; <code>-0.1</code> es una caída del 10%. Si no lo mandás, usa el que deja la ganancia igual.</td></tr>
+<tr><td><code>alpha</code>, <code>power</code></td><td>Opcionales: riesgo de ver un efecto que no existe (0.05) y probabilidad de detectar uno real (0.8)</td></tr>
+<tr><td><code>seed</code></td><td>Opcional: con la misma semilla sale el mismo reparto</td></tr>
+</table></div>
+<ul>
+<li><code>enough_units</code>: si tus unidades alcanzan. <code>required_units</code> dice cuántas hacen falta y <code>achievable_change_pct</code>, el cambio más chico que podés detectar con las que tenés.</li>
+<li><code>break_even_change_pct</code>: el cambio de ventas que deja la ganancia igual. Con costo 100, pasar de 150 a 165 conviene mientras las ventas caigan menos del 23%.</li>
+<li><code>assignment</code>: el precio de cada unidad.</li>
+</ul>
+<h3>Paso 2: hacer el experimento</h3>
+<p>Aplicá los precios tal como salieron, sin cambiar unidades de grupo. Guardá el pedido del paso 1: la plataforma no lo guarda y hace falta para el paso 3.</p>
+<h3>Paso 3: analizar</h3>
+<p><code>POST /api/v1/experiments/analyze</code> recibe <code>plan</code> (el pedido del paso 1, sin cambios) y <code>sales</code>: el <code>unit_id</code> y las ventas (<code>quantity_sold</code>) de cada unidad. El reparto se reconstruye solo.</p>
+<ul>
+<li><code>verdict</code>: <code>conviene</code>, <code>no_conviene</code> o <code>no_concluyente</code>, según la ganancia. El último no significa que los precios den lo mismo, sino que faltan datos para saberlo.</li>
+<li><code>sales_change_pct</code> y <code>profit_change_pct</code>: cuánto cambiaron las ventas y la ganancia, cada uno con su intervalo.</li>
+<li><code>elasticity</code>: la que surge del experimento, para comparar con la de DynamicPricing.</li>
+<li><code>missing_units</code> y <code>warnings</code>: unidades sin datos y motivos para desconfiar.</li>
+</ul>
+<p class="note"><strong>Analizá una sola vez, al terminar.</strong> Mirar resultados parciales y cortar cuando dan bien lleva a ver efectos que no existen.</p>
+</section>
+
+<section id="route"><h2>7. SmartRoute</h2>
 <p>Reparte las paradas entre los vehículos y define el orden de cada recorrido.</p>
 <pre><code>curl -X POST http://localhost:8000/api/v1/smart-route/plan-routes \\
   -H "X-API-Key: TU_CLAVE" -H "Content-Type: application/json" \\
@@ -609,7 +668,7 @@ BODY_ES = """
 </ul>
 </section>
 
-<section id="lead"><h2>7. LeadMatch</h2>
+<section id="lead"><h2>8. LeadMatch</h2>
 <p>Estima la probabilidad de que cada lead compre y lo asigna al vendedor que más suma, sin superar la capacidad de cada uno. Funciona desde el primer día; con tu histórico puede puntuar según tus propios resultados.</p>
 <h3>Paso 1 (opcional): subir el histórico</h3>
 <p>Archivo <code>.csv</code>, <code>.tsv</code> o <code>.txt</code> de hasta 25 MB. Se aceptan los CSV de Excel en español. Las columnas <code>origin</code>, <code>time_on_site_minutes</code> y <code>company_size</code> describen al lead; <code>converted</code> indica si compró (<code>1</code>/<code>0</code>, <code>sí</code>/<code>no</code>, <code>yes</code>/<code>no</code> o <code>true</code>/<code>false</code>).</p>
@@ -643,7 +702,7 @@ BODY_ES = """
 <p>Se conservan las últimas 20 versiones. Las más viejas se borran al entrenar, salvo la vigente.</p>
 </section>
 
-<section id="causal"><h2>8. Grafos causales</h2>
+<section id="causal"><h2>9. Grafos causales</h2>
 <p>Sirven para saber, antes de medir un efecto, si los datos que tenés alcanzan y por qué variables hay que ajustar. Por ejemplo: si en temporada alta subís el precio y también vendés más, comparar precios y ventas sin tener en cuenta la temporada da un resultado engañoso.</p>
 <p>Vos describís qué variable influye en cuál. En este paso la API no recibe datos ni calcula el efecto: solo revisa el grafo.</p>
 <h3>Revisar el grafo</h3>
@@ -682,7 +741,7 @@ BODY_ES = """
 <div class="note"><strong>La respuesta vale lo que valga el grafo.</strong> La API no puede saber si olvidaste una causa: solo trabaja con lo que declarás.</div>
 </section>
 
-<section id="efectos"><h2>9. Estimar un efecto</h2>
+<section id="efectos"><h2>10. Estimar un efecto</h2>
 <p><code>POST /api/v1/causal/effects</code> responde cuánto cambia un resultado por una acción que se hizo o no se hizo (por ejemplo, un descuento), descontando lo que se explica por otras causas. Usa el grafo para decidir por qué variables ajustar.</p>
 <p>En <a href="/docs">/docs</a> hay un pedido de ejemplo listo para probar: 240 días simulados en los que un descuento suma 5 ventas. La comparación simple da 8,9, porque en temporada alta hay más descuentos y también más ventas; la estimación ajustada da cerca de 5.</p>
 <h3>Qué mandar</h3>
@@ -716,7 +775,7 @@ BODY_ES = """
 <div class="note"><strong>Ningún control detecta con certeza una causa que no declaraste.</strong> Para una decisión importante, un experimento con asignación al azar es más confiable.</div>
 </section>
 
-<section id="datasets"><h2>10. Administrar datasets</h2>
+<section id="datasets"><h2>11. Administrar datasets</h2>
 <div class="table"><table>
 <tr><th>Acción</th><th>Ruta</th><th>Detalle</th></tr>
 <tr><td>Subir</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>Un archivo idéntico a otro ya subido no se duplica.</td></tr>
@@ -729,7 +788,7 @@ BODY_ES = """
 <p>Cada empresa puede tener hasta 50 datasets y 500 MB en total. Al llegar al tope, borrá los que ya no uses o reemplazá uno existente.</p>
 </section>
 
-<section id="limites"><h2>11. Límites y errores</h2>
+<section id="limites"><h2>12. Límites y errores</h2>
 <div class="table"><table>
 <tr><th>Límite</th><th>Valor</th></tr>
 <tr><td>Pedidos por empresa</td><td>120 por minuto; <code>/train</code>, 5; subir o reemplazar datasets, 10</td></tr>
@@ -737,6 +796,7 @@ BODY_ES = """
 <tr><td>Altas y cambios de clave por IP</td><td>10 por hora cada uno</td></tr>
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
 <tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; 10 variables de contexto; precios y costos entre 0,0001 y 1.000.000.000; hasta 1.000.000.000 de unidades en stock o ventas</td></tr>
+<tr><td>Probar un precio</td><td>De 20 a 5.000 unidades; 50 grupos; al menos 14 ventas pasadas; precios que difieran en 1% o más</td></tr>
 <tr><td>SmartRoute</td><td>100 paradas y 100 vehículos; horarios de hasta 10.000.000 de minutos</td></tr>
 <tr><td>Grafos causales</td><td>50 variables y 500 flechas; 200 versiones guardadas por empresa</td></tr>
 <tr><td>Estimar un efecto</td><td>De 50 observaciones por grupo a 50.000 en total; 10 del grupo más chico por variable de ajuste; 20 categorías por variable; 10 pedidos por minuto; 500 estimaciones guardadas por empresa</td></tr>
@@ -754,13 +814,20 @@ BODY_ES = """
 </table></div>
 </section>
 
-<section id="limitaciones"><h2>12. Limitaciones actuales</h2>
+<section id="limitaciones"><h2>13. Limitaciones actuales</h2>
 <p>Conviene conocerlas antes de usar los resultados en una decisión real.</p>
 <h3>DynamicPricing</h3>
 <ul>
 <li>Solo tiene en cuenta la temporada, las promociones u otras causas si las mandás en <code>context</code>. <strong>Sin contexto, la recomendación puede quedar muy por encima del mejor precio.</strong></li>
-<li>Supone que el contexto cambia el nivel de ventas, pero no cuánto pesa el precio. Con pocos eventos o ventas muy variables, la estimación es débil, y la respuesta no indica su margen de error.</li>
+<li>Supone que el contexto cambia el nivel de ventas, pero no cuánto pesa el precio. Con pocos eventos o ventas muy variables, la estimación es débil: mirá <code>elasticity_ci_95</code>. Ese margen no cubre lo que falte en <code>context</code>.</li>
 <li>El competidor solo funciona como techo: no hace bajar el precio si ya estás por debajo de ese límite.</li>
+</ul>
+<h3>Probar un precio</h3>
+<ul>
+<li>Compara un producto y dos precios por vez, y mide solo ese producto: si sus clientes se pasan a otro de los tuyos, no lo ve.</li>
+<li>Supone que una unidad no afecta a otra. Falla si la gente espera el día barato o va a la tienda más barata; en ese caso, usá zonas alejadas o semanas enteras.</li>
+<li>El tamaño es una aproximación basada en tus ventas pasadas. Con grupos suele pedir unidades de más, porque no descuenta la diferencia entre ellos.</li>
+<li>No detecta si los precios no se aplicaron como decía el plan.</li>
 </ul>
 <h3>SmartRoute</h3>
 <ul>
@@ -788,7 +855,7 @@ BODY_ES = """
 </ul>
 </section>
 
-<section id="operacion"><h2>13. Instalación</h2>
+<section id="operacion"><h2>14. Instalación</h2>
 <p>Para quien instala la plataforma. Requiere Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
@@ -812,6 +879,7 @@ BODY_EN = """
 <li><a href="#operation">How it works</a></li>
 <li><a href="#information">What data it handles</a></li>
 <li><a href="#pricing">DynamicPricing</a></li>
+<li><a href="#experiments">Testing a price</a></li>
 <li><a href="#route">SmartRoute</a></li>
 <li><a href="#lead">LeadMatch</a></li>
 <li><a href="#causal">Causal graphs</a></li>
@@ -850,7 +918,7 @@ BODY_EN = """
 </section>
 
 <section id="operation"><h2>3. How it works</h2>
-<p>Every request first goes through four controls, in this order. It then follows one of the seven lines, depending on the route called.</p>
+<p>Every request first goes through four controls, in this order. It then follows one of the eight lines, depending on the route called.</p>
 <div class="graph">{{FLOW}}</div>{{LEGEND}}
 <h3>How to read the graph</h3>
 <ul>
@@ -859,11 +927,12 @@ BODY_EN = """
 <li><strong>Data upload and Training:</strong> these are optional and only serve LeadMatch. The uploaded file feeds the logistic regression, which produces a new version in the model registry.</li>
 <li><strong>LeadMatch:</strong> it uses the company's current model. If there is none yet, it scores with a fallback formula and says so with <code>used_default_scoring: true</code>.</li>
 <li><strong>Causal graphs and Estimate an effect:</strong> the graph says which variables to adjust for, and the data gives the effect. You can send the graph in the request or save it and use its <code>graph_id</code>. The result is saved only if you ask for it.</li>
+<li><strong>Test a price:</strong> this takes two requests. The first works out how many units you need and assigns them; the second, once the experiment is over, compares the two prices (see <a href="#experiments">Testing a price</a>).</li>
 </ul>
 </section>
 
 <section id="information"><h2>4. What data it handles</h2>
-<p>The platform stores company data, what LeadMatch needs, and the causal graphs and estimates you ask it to save. Whatever you send to DynamicPricing, SmartRoute and <code>/lead-match/match</code>, and the data for estimating an effect, is used to respond and then discarded.</p>
+<p>The platform stores company data, what LeadMatch needs, and the causal graphs and estimates you ask it to save. Whatever you send to DynamicPricing, SmartRoute and <code>/lead-match/match</code>, and the data for testing a price or estimating an effect, is used to respond and then discarded.</p>
 <div class="graph">{{INFO}}</div>
 <h3>How to read the graph</h3>
 <ul>
@@ -905,6 +974,7 @@ BODY_EN = """
 <ul>
 <li><code>recommended_price</code>: the suggested price.</li>
 <li><code>elasticity</code>: how much sales change, in %, for each 1% the price goes up. <code>adjusted_for</code> lists the context taken into account.</li>
+<li><code>elasticity_ci_95</code>: the range where the real elasticity may be, with 95% confidence. If it is very wide or reaches zero, there is not enough data: <code>constraints_applied</code> shows <code>estimacion_debil</code> (weak estimate), and you should <a href="#experiments">test the price</a> before applying it.</li>
 <li><code>used_default_elasticity</code>: if <code>true</code>, demand could not be estimated; the reason is in <code>constraints_applied</code>. The current price is kept, adjusted only if it breaks a rule, and <code>expected_quantity</code> and <code>expected_profit</code> come back empty. The price is also kept when there is no stock.</li>
 <li><code>expected_margin_on_cost_pct</code>: profit on cost; this is the one to compare with <code>min_margin_pct</code>.</li>
 <li><code>expected_margin_pct</code>: profit <strong>on price</strong>. With a cost of 100 and a price of 115, the first is 15% and this one is 13%.</li>
@@ -912,7 +982,38 @@ BODY_EN = """
 </ul>
 </section>
 
-<section id="route"><h2>6. SmartRoute</h2>
+<section id="experiments"><h2>6. Testing a price</h2>
+<p>Sales history can mislead: if the price went up right in high season, it looks as if raising it costs no sales. The most reliable way to find out is an experiment: assign the current price and a test price at random across stores, areas or days, and compare.</p>
+<h3>Step 1: plan</h3>
+<p><code>POST /api/v1/experiments/plan</code> tells you how many units you need and which price goes to each one. A unit is a store, an area or a day. It does not change your prices: you do that.</p>
+<div class="table"><table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>base_cost</code>, <code>current_price</code>, <code>test_price</code></td><td>Cost, current price and price to test, which must respect <code>min_margin_pct</code> (0.15 if you do not send it)</td></tr>
+<tr><td><code>units</code></td><td>The units, with <code>unit_id</code> and, optionally, <code>stratum</code>: a group of similar units, such as store size or day of the week. Each group is split in half.</td></tr>
+<tr><td><code>baseline_sales</code></td><td>Past sales at the current price, one per unit and covering the same length of time as in the experiment. They show how much sales vary on their own. Include the zeros.</td></tr>
+<tr><td><code>detectable_change_pct</code></td><td>Optional: the smallest change in sales you want to detect; <code>-0.1</code> is a 10% drop. If you leave it out, it uses the one that keeps profit the same.</td></tr>
+<tr><td><code>alpha</code>, <code>power</code></td><td>Optional: risk of seeing an effect that does not exist (0.05) and chance of detecting a real one (0.8)</td></tr>
+<tr><td><code>seed</code></td><td>Optional: the same seed gives the same assignment</td></tr>
+</table></div>
+<ul>
+<li><code>enough_units</code>: whether your units are enough. <code>required_units</code> says how many you need, and <code>achievable_change_pct</code> is the smallest change you can detect with the ones you have.</li>
+<li><code>break_even_change_pct</code>: the change in sales that keeps profit the same. With a cost of 100, going from 150 to 165 pays off as long as sales drop less than 23%.</li>
+<li><code>assignment</code>: the price for each unit.</li>
+</ul>
+<h3>Step 2: run the experiment</h3>
+<p>Apply the prices exactly as assigned, without moving units between groups. Keep the request from step 1: the platform does not store it, and step 3 needs it.</p>
+<h3>Step 3: analyze</h3>
+<p><code>POST /api/v1/experiments/analyze</code> takes <code>plan</code> (the step 1 request, unchanged) and <code>sales</code>: the <code>unit_id</code> and sales (<code>quantity_sold</code>) of each unit. The assignment is rebuilt automatically.</p>
+<ul>
+<li><code>verdict</code>: <code>conviene</code> (it pays off), <code>no_conviene</code> (it does not) or <code>no_concluyente</code> (inconclusive), based on profit. Inconclusive does not mean the prices perform the same, but that there is not enough data to tell.</li>
+<li><code>sales_change_pct</code> and <code>profit_change_pct</code>: how much sales and profit changed, each with its interval.</li>
+<li><code>elasticity</code>: the one the experiment gives, to compare with DynamicPricing's.</li>
+<li><code>missing_units</code> and <code>warnings</code>: units without data and reasons to be cautious.</li>
+</ul>
+<p class="note"><strong>Analyze only once, at the end.</strong> Checking partial results and stopping when they look good leads you to see effects that do not exist.</p>
+</section>
+
+<section id="route"><h2>7. SmartRoute</h2>
 <p>It distributes stops among vehicles and sets the order of each trip.</p>
 <pre><code>curl -X POST http://localhost:8000/api/v1/smart-route/plan-routes \\
   -H "X-API-Key: YOUR_KEY" -H "Content-Type: application/json" \\
@@ -934,7 +1035,7 @@ BODY_EN = """
 </ul>
 </section>
 
-<section id="lead"><h2>7. LeadMatch</h2>
+<section id="lead"><h2>8. LeadMatch</h2>
 <p>It estimates how likely each lead is to buy and assigns it to the sales rep who adds the most, without exceeding anyone's capacity. It works from day one; with your history it can score based on your own results.</p>
 <h3>Step 1 (optional): upload your history</h3>
 <p>A <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file of up to 25 MB. CSV files from Spanish-language Excel are accepted. The columns <code>origin</code>, <code>time_on_site_minutes</code> and <code>company_size</code> describe the lead; <code>converted</code> says whether the lead bought (<code>1</code>/<code>0</code>, <code>yes</code>/<code>no</code>, <code>sí</code>/<code>no</code> or <code>true</code>/<code>false</code>).</p>
@@ -968,7 +1069,7 @@ BODY_EN = """
 <p>The last 20 versions are kept. Older ones are deleted when training, except the current one.</p>
 </section>
 
-<section id="causal"><h2>8. Causal graphs</h2>
+<section id="causal"><h2>9. Causal graphs</h2>
 <p>Use them to find out, before measuring an effect, whether your data is enough and which variables to adjust for. For example: if you raise prices in high season and also sell more, comparing prices and sales without accounting for the season gives a misleading result.</p>
 <p>You describe which variable influences which. At this step the API receives no data and does not calculate the effect: it only reviews the graph.</p>
 <h3>Check the graph</h3>
@@ -1007,7 +1108,7 @@ BODY_EN = """
 <div class="note"><strong>The answer is only as good as the graph.</strong> The API cannot know whether you forgot a cause: it only works with what you declare.</div>
 </section>
 
-<section id="effects"><h2>9. Estimating an effect</h2>
+<section id="effects"><h2>10. Estimating an effect</h2>
 <p><code>POST /api/v1/causal/effects</code> tells you how much an outcome changes because of an action that was or was not taken (for example, a discount), leaving out what other causes explain. It uses the graph to decide which variables to adjust for.</p>
 <p><a href="/docs">/docs</a> has a sample request ready to try: 240 simulated days in which a discount adds 5 sales. The simple comparison gives 8.9, because high season has more discounts and also more sales; the adjusted estimate gives about 5.</p>
 <h3>What to send</h3>
@@ -1041,7 +1142,7 @@ BODY_EN = """
 <div class="note"><strong>No check can reliably detect a cause you did not declare.</strong> For an important decision, an experiment with random assignment is more reliable.</div>
 </section>
 
-<section id="datasets"><h2>10. Managing datasets</h2>
+<section id="datasets"><h2>11. Managing datasets</h2>
 <div class="table"><table>
 <tr><th>Action</th><th>Route</th><th>Details</th></tr>
 <tr><td>Upload</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>A file identical to one already uploaded is not duplicated.</td></tr>
@@ -1054,7 +1155,7 @@ BODY_EN = """
 <p>Each company can have up to 50 datasets and 500 MB in total. When you reach the limit, delete the ones you no longer use or replace an existing one.</p>
 </section>
 
-<section id="limits"><h2>11. Limits and errors</h2>
+<section id="limits"><h2>12. Limits and errors</h2>
 <div class="table"><table>
 <tr><th>Limit</th><th>Value</th></tr>
 <tr><td>Requests per company</td><td>120 per minute; <code>/train</code>, 5; uploading or replacing datasets, 10</td></tr>
@@ -1062,6 +1163,7 @@ BODY_EN = """
 <tr><td>Sign-ups and key changes per IP</td><td>10 per hour each</td></tr>
 <tr><td>Size</td><td>25 MB per file and 10 MB per JSON request</td></tr>
 <tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; 10 context variables; prices and costs between 0.0001 and 1,000,000,000; up to 1,000,000,000 units in stock or sales</td></tr>
+<tr><td>Testing a price</td><td>From 20 to 5,000 units; 50 groups; at least 14 past sales figures; prices that differ by 1% or more</td></tr>
 <tr><td>SmartRoute</td><td>100 stops and 100 vehicles; times up to 10,000,000 minutes</td></tr>
 <tr><td>Causal graphs</td><td>50 variables and 500 arrows; 200 saved versions per company</td></tr>
 <tr><td>Estimating an effect</td><td>From 50 observations per group to 50,000 in total; 10 from the smaller group per adjustment variable; 20 categories per variable; 10 requests per minute; 500 saved estimates per company</td></tr>
@@ -1079,13 +1181,20 @@ BODY_EN = """
 </table></div>
 </section>
 
-<section id="limitations"><h2>12. Current limitations</h2>
+<section id="limitations"><h2>13. Current limitations</h2>
 <p>These are worth knowing before you use the results in a real decision.</p>
 <h3>DynamicPricing</h3>
 <ul>
 <li>It only accounts for seasonality, promotions or other causes if you send them in <code>context</code>. <strong>Without context, the recommendation can end up far above the best price.</strong></li>
-<li>It assumes context changes the level of sales, but not how much price matters. With few events or very variable sales the estimate is weak, and the response does not show its margin of error.</li>
+<li>It assumes context changes the level of sales, but not how much price matters. With few events or very variable sales the estimate is weak: check <code>elasticity_ci_95</code>. That margin does not cover anything missing from <code>context</code>.</li>
 <li>The competitor only acts as a ceiling: it does not push the price down if you are already below that limit.</li>
+</ul>
+<h3>Testing a price</h3>
+<ul>
+<li>It compares one product and two prices at a time, and measures only that product: if its customers switch to another of yours, it does not see it.</li>
+<li>It assumes one unit does not affect another. That fails if people wait for the cheap day or go to the cheaper store; in that case, use distant areas or whole weeks.</li>
+<li>The size is an approximation based on your past sales. With groups it tends to ask for more units than needed, because it does not discount the difference between them.</li>
+<li>It cannot detect whether the prices were applied as the plan said.</li>
 </ul>
 <h3>SmartRoute</h3>
 <ul>
@@ -1113,7 +1222,7 @@ BODY_EN = """
 </ul>
 </section>
 
-<section id="install"><h2>13. Installation</h2>
+<section id="install"><h2>14. Installation</h2>
 <p>For whoever installs the platform. Requires Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
