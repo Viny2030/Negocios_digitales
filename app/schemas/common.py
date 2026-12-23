@@ -1,14 +1,28 @@
 """Esquemas Pydantic compartidos: empresas y datasets."""
 
 import datetime as dt
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models.dataset import CaseType, DatasetStatus
 
 # Máximo de una columna INTEGER de PostgreSQL. Un id mayor no puede existir, y consultarlo
 # hacía fallar al driver (500) en vez de responder que no se encontró.
 ID_MAXIMO = 2**31 - 1
+
+
+def _unicode_valido(value: str) -> str:
+    try:
+        value.encode()
+    except UnicodeEncodeError:
+        raise ValueError("tiene caracteres Unicode inválidos") from None
+    return value
+
+
+# Para los textos que la respuesta repite. Un `str` sin otras restricciones deja pasar medio
+# carácter ("\ud800"), que después no se puede escribir en la respuesta (500).
+Texto = Annotated[str, AfterValidator(_unicode_valido)]
 
 
 class CompanyCreate(BaseModel):

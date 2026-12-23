@@ -148,12 +148,14 @@ app.add_middleware(GlobalRateLimitMiddleware)
 
 
 def _json_seguro(value):
-    """Reemplaza floats no finitos por su texto ("inf", "nan"): el JSON estándar no los
-    admite y la respuesta no se podría serializar."""
+    """Reemplaza lo que no se puede escribir en la respuesta: floats no finitos por su texto
+    ("inf", "nan"), que el JSON estándar no admite, y medios caracteres Unicode por "?"."""
+    if isinstance(value, str):
+        return value.encode("utf-8", "replace").decode()
     if isinstance(value, float) and not math.isfinite(value):
         return str(value)
     if isinstance(value, dict):
-        return {k: _json_seguro(v) for k, v in value.items()}
+        return {_json_seguro(k): _json_seguro(v) for k, v in value.items()}
     if isinstance(value, list | tuple):
         return [_json_seguro(v) for v in value]
     return value
@@ -161,9 +163,9 @@ def _json_seguro(value):
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-    """Igual que el 422 por defecto de FastAPI, salvo por un caso: si el pedido traía
-    Infinity o NaN (los esquemas los rechazan), el error repite ese valor en `input`, y
-    el 422 por defecto fallaba al serializarlo y terminaba en un 500."""
+    """Igual que el 422 por defecto de FastAPI, salvo si el pedido traía
+    Infinity, NaN o texto Unicode inválido: los esquemas los rechazan, pero el error repite
+    ese valor en `input`, y el 422 por defecto fallaba al escribirlo y terminaba en un 500."""
     return JSONResponse(status_code=422, content={"detail": _json_seguro(jsonable_encoder(exc.errors()))})
 
 

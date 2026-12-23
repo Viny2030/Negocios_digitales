@@ -11,6 +11,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.schemas.common import Texto
+
 MAX_NODES = 50
 MAX_EDGES = 500
 
@@ -142,7 +144,7 @@ MAX_CATEGORIES = 20
 # Más allá de esto los cálculos pierden precisión o desbordan.
 MAX_ABS_VALUE = 1e12
 
-Cell = bool | int | float | str | None
+Cell = bool | int | float | Texto | None
 
 
 def _example_data() -> dict[str, list]:
