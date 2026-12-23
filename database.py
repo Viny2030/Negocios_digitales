@@ -47,7 +47,7 @@ def init_db() -> None:
       varios procesos, en paralelo."""
     import sqlalchemy as sa
 
-    from app.models import company, dataset  # noqa: F401  (registran los modelos en Base)
+    from app.models import causal, company, dataset  # noqa: F401  (registran los modelos en Base)
 
     tablas = set(sa.inspect(engine).get_table_names())
     if not tablas:

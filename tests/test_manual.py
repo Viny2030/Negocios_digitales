@@ -55,6 +55,7 @@ def test_el_manual_documenta_todas_las_rutas_de_negocio(client, lang):
         if path == "/health":
             continue
         documented = path.replace("{case}", "lead_match").replace("{dataset_id}", "{id}")
+        documented = documented.replace("{graph_id}", "{id}").replace("{run_id}", "{id}")
         if documented.startswith("/api/v1/companies/me") and documented.endswith("/me"):
             documented = "/api/v1/companies/me"
         assert documented in html, f"{path} no aparece en el manual ({lang})"

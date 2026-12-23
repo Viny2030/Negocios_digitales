@@ -5,7 +5,7 @@ placeholders que genera `alembic init`:
     un valor hardcodeado en alembic.ini -- así "alembic upgrade head" siempre migra la
     misma base que usa `uvicorn app.main:app`.
   - target_metadata es Base.metadata, después de importar app.models (igual que hace
-    database.init_db()) para que los dos modelos (Company, Dataset) queden registrados
+    database.init_db()) para que todos los modelos queden registrados
     antes de que autogenerate los compare contra la base.
 """
 
@@ -21,7 +21,7 @@ from alembic import context
 # por defecto cuando Alembic se invoca como script -- se agrega a mano.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.models import company, dataset  # noqa: E402,F401  (registran las tablas en Base)
+from app.models import causal, company, dataset  # noqa: E402,F401  (registran las tablas en Base)
 from config import get_settings  # noqa: E402
 from database import Base  # noqa: E402
 

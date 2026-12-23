@@ -21,7 +21,7 @@ STATIC_DIR = Path(__file__).resolve().parents[1] / "app" / "static"
 # Grafos: posición y tipo de cada nodo (id, x, y, ancho, alto, tipo) y conexiones.
 # ---------------------------------------------------------------------------------------
 _COL = (50, 290, 530, 770)
-_ROW = {"pricing": 140, "route": 240, "upload": 340, "train": 440, "match": 540}
+_ROW = {"pricing": 140, "route": 240, "upload": 340, "train": 440, "match": 540, "graphs": 640, "effects": 740}
 _W, _H = 200, 58
 
 FLOW_NODES = [
@@ -48,6 +48,14 @@ FLOW_NODES = [
     ("scoring", _COL[1], _ROW["match"], _W, _H, "process"),
     ("hungarian", _COL[2], _ROW["match"], _W, _H, "process"),
     ("assignments", _COL[3], _ROW["match"], _W, _H, "output"),
+    ("graphs_ep", _COL[0], _ROW["graphs"], _W, _H, "endpoint"),
+    ("graph_check", _COL[1], _ROW["graphs"], _W, _H, "process"),
+    ("graph_store", _COL[2], _ROW["graphs"], _W, _H, "store"),
+    ("run_store", _COL[3], _ROW["graphs"], _W, _H, "store"),
+    ("effects_ep", _COL[0], _ROW["effects"], _W, _H, "endpoint"),
+    ("adjustment", _COL[1], _ROW["effects"], _W, _H, "process"),
+    ("estimation", _COL[2], _ROW["effects"], _W, _H, "process"),
+    ("effect", _COL[3], _ROW["effects"], _W, _H, "output"),
 ]
 
 
@@ -68,12 +76,17 @@ FLOW_EDGES = [
     *_lane_edges(_ROW["upload"], 3),
     *_lane_edges(_ROW["train"], 3),
     *_lane_edges(_ROW["match"], 4),
+    *_lane_edges(_ROW["graphs"], 3),
+    *_lane_edges(_ROW["effects"], 4),
     # El entrenamiento lee el CSV y el scoring usa el modelo vigente.
     f"M{_COL[2] + 40} {_ROW['upload'] + _H} L{_COL[1] + _W - 40} {_ROW['train']}",
     f"M{_COL[2] + 40} {_ROW['train'] + _H} L{_COL[1] + _W - 40} {_ROW['match']}",
+    # La estimación puede partir de un grafo guardado, y guardar su resultado.
+    f"M{_COL[2] + 40} {_ROW['graphs'] + _H} L{_COL[1] + _W - 40} {_ROW['effects']}",
+    f"M{_COL[2] + _W - 40} {_ROW['effects']} L{_COL[3] + 40} {_ROW['graphs'] + _H}",
 ]
-FLOW_LABELS = [("reads", 575, 428), ("current", 615, 528)]
-FLOW_VIEWBOX = (1020, 620)
+FLOW_LABELS = [("reads", 575, 428), ("current", 615, 528), ("uses_graph", 602, 728), ("if_save", 850, 728)]
+FLOW_VIEWBOX = (1020, 820)
 
 INFO_NODES = [
     ("company", 30, 30, 270, 104, "store"),
@@ -83,9 +96,12 @@ INFO_NODES = [
     ("model", 385, 190, 270, 104, "store"),
     ("train_cols", 740, 190, 270, 72, "process"),
     ("unused_cols", 740, 290, 270, 72, "muted"),
-    ("pricing_in", 30, 430, 300, 72, "input"),
-    ("route_in", 375, 430, 300, 72, "input"),
-    ("match_in", 720, 430, 300, 72, "input"),
+    ("graph", 30, 385, 270, 88, "store"),
+    ("run", 385, 385, 270, 104, "store"),
+    ("pricing_in", 30, 575, 235, 72, "input"),
+    ("route_in", 282, 575, 235, 72, "input"),
+    ("match_in", 534, 575, 235, 72, "input"),
+    ("effects_in", 786, 575, 235, 72, "input"),
 ]
 INFO_EDGES = [
     "M300 82 L385 82",
@@ -95,6 +111,11 @@ INFO_EDGES = [
     "M740 226 L655 226",
     "M260 134 L260 170 L342 170 L342 215 L385 215",
     "M300 250 L385 250",
+    # La empresa guarda grafos y estimaciones; una estimación puede usar un grafo guardado.
+    "M30 82 L14 82 L14 429 L30 429",
+    "M14 429 L14 505 L520 505 L520 489",
+    "M300 429 L385 429",
+    "M904 575 L904 437 L655 437",
 ]
 INFO_LABELS = [
     ("one_to_many", 342, 72),
@@ -103,9 +124,12 @@ INFO_LABELS = [
     ("trains", 697, 216),
     ("versions", 300, 160),
     ("points_to", 342, 270),
+    ("graph_runs", 342, 419),
+    ("company_runs", 260, 499),
+    ("fingerprint", 780, 427),
 ]
-INFO_TITLE_POS = (30, 415)
-INFO_VIEWBOX = (1050, 515)
+INFO_TITLE_POS = (30, 560)
+INFO_VIEWBOX = (1050, 660)
 
 GRAPH_TEXT = {
     "es": {
@@ -133,8 +157,21 @@ GRAPH_TEXT = {
             "scoring": ("Scoring", ["modelo o heurística"]),
             "hungarian": ("Asignación", ["algoritmo húngaro"]),
             "assignments": ("Asignaciones", ["lead a vendedor"]),
+            "graphs_ep": ("Grafos causales", ["/causal/graphs"]),
+            "graph_check": ("Revisión del grafo", ["sin ciclos ni errores"]),
+            "graph_store": ("Grafos guardados", ["con versiones"]),
+            "run_store": ("Estimaciones guardadas", ["/causal/runs"]),
+            "effects_ep": ("Estimar un efecto", ["/causal/effects"]),
+            "adjustment": ("Qué ajustar", ["criterio de puerta trasera"]),
+            "estimation": ("Estimación", ["AIPW y diagnósticos"]),
+            "effect": ("Efecto", ["con intervalo y avisos"]),
         },
-        "flow_labels": {"reads": "lee", "current": "modelo vigente"},
+        "flow_labels": {
+            "reads": "lee",
+            "current": "modelo vigente",
+            "uses_graph": "graph_id",
+            "if_save": "si save: true",
+        },
         "info": {
             "company": (
                 "Empresa",
@@ -160,6 +197,12 @@ GRAPH_TEXT = {
             "pricing_in": ("Datos de DynamicPricing", ["skus, purchase_events"]),
             "route_in": ("Datos de SmartRoute", ["depot, stops, vehicles"]),
             "match_in": ("Datos de LeadMatch", ["leads, reps"]),
+            "effects_in": ("Datos para estimar", ["data"]),
+            "graph": ("Grafo causal", ["tabla causal_graphs", "name, version", "variables y flechas"]),
+            "run": (
+                "Estimación",
+                ["tabla causal_runs", "grafo, parámetros y resultado", "huella de los datos,", "nunca los datos"],
+            ),
         },
         "info_labels": {
             "one_to_many": "1 a N",
@@ -168,6 +211,9 @@ GRAPH_TEXT = {
             "trains": "entrena",
             "versions": "1 a N",
             "points_to": "apunta a",
+            "graph_runs": "1 a N",
+            "company_runs": "1 a N",
+            "fingerprint": "solo la huella",
         },
         "info_title": "Llegan en cada pedido y no se guardan",
         "legend": {
@@ -178,7 +224,7 @@ GRAPH_TEXT = {
             "store": "Dato guardado",
             "output": "Respuesta",
         },
-        "aria_flow": "Grafo de funcionamiento: recorrido de un pedido por los controles y los tres productos",
+        "aria_flow": "Grafo de funcionamiento: recorrido de un pedido por los controles, los tres productos y el módulo causal",
         "aria_info": "Grafo de información: qué datos guarda la plataforma y cuáles no",
     },
     "en": {
@@ -206,8 +252,21 @@ GRAPH_TEXT = {
             "scoring": ("Scoring", ["model or heuristic"]),
             "hungarian": ("Assignment", ["Hungarian algorithm"]),
             "assignments": ("Assignments", ["lead to sales rep"]),
+            "graphs_ep": ("Causal graphs", ["/causal/graphs"]),
+            "graph_check": ("Graph check", ["no cycles or errors"]),
+            "graph_store": ("Saved graphs", ["with versions"]),
+            "run_store": ("Saved estimates", ["/causal/runs"]),
+            "effects_ep": ("Estimate an effect", ["/causal/effects"]),
+            "adjustment": ("What to adjust for", ["back-door criterion"]),
+            "estimation": ("Estimation", ["AIPW and diagnostics"]),
+            "effect": ("Effect", ["with interval and warnings"]),
         },
-        "flow_labels": {"reads": "reads", "current": "current model"},
+        "flow_labels": {
+            "reads": "reads",
+            "current": "current model",
+            "uses_graph": "graph_id",
+            "if_save": "if save: true",
+        },
         "info": {
             "company": (
                 "Company",
@@ -233,6 +292,17 @@ GRAPH_TEXT = {
             "pricing_in": ("DynamicPricing data", ["skus, purchase_events"]),
             "route_in": ("SmartRoute data", ["depot, stops, vehicles"]),
             "match_in": ("LeadMatch data", ["leads, reps"]),
+            "effects_in": ("Data to estimate", ["data"]),
+            "graph": ("Causal graph", ["causal_graphs table", "name, version", "variables and arrows"]),
+            "run": (
+                "Estimate",
+                [
+                    "causal_runs table",
+                    "graph, parameters and result",
+                    "fingerprint of the data,",
+                    "never the data",
+                ],
+            ),
         },
         "info_labels": {
             "one_to_many": "1 to N",
@@ -241,6 +311,9 @@ GRAPH_TEXT = {
             "trains": "trains",
             "versions": "1 to N",
             "points_to": "points to",
+            "graph_runs": "1 to N",
+            "company_runs": "1 to N",
+            "fingerprint": "fingerprint only",
         },
         "info_title": "Sent with each request and not stored",
         "legend": {
@@ -251,7 +324,7 @@ GRAPH_TEXT = {
             "store": "Stored data",
             "output": "Response",
         },
-        "aria_flow": "Operation graph: how a request moves through the controls and the three products",
+        "aria_flow": "Operation graph: how a request moves through the controls, the three products and the causal module",
         "aria_info": "Information graph: which data the platform stores and which it does not",
     },
 }
@@ -452,7 +525,7 @@ BODY_ES = """
 </section>
 
 <section id="funcionamiento"><h2>3. Cómo funciona</h2>
-<p>Todo pedido pasa primero por cuatro controles, en este orden. Después sigue por una de las cinco líneas, según la ruta que se llamó.</p>
+<p>Todo pedido pasa primero por cuatro controles, en este orden. Después sigue por una de las siete líneas, según la ruta que se llamó.</p>
 <div class="graph">{{FLOW}}</div>{{LEGEND}}
 <h3>Cómo leer el grafo</h3>
 <ul>
@@ -460,11 +533,12 @@ BODY_ES = """
 <li><strong>DynamicPricing y SmartRoute:</strong> calculan todo con lo que llega en el pedido y no guardan nada.</li>
 <li><strong>Carga de datos y Entrenamiento:</strong> son opcionales y solo sirven a LeadMatch. El archivo subido alimenta a la regresión logística, que produce una versión nueva en el registro de modelos.</li>
 <li><strong>LeadMatch:</strong> usa el modelo vigente de la empresa. Si todavía no hay ninguno, puntúa con una fórmula de respaldo y lo avisa con <code>used_default_scoring: true</code>.</li>
+<li><strong>Grafos causales y Estimar un efecto:</strong> el grafo dice por qué variables ajustar y los datos dan el efecto. Podés mandar el grafo en el pedido o guardarlo y usar su <code>graph_id</code>. El resultado se guarda solo si lo pedís.</li>
 </ul>
 </section>
 
 <section id="informacion"><h2>4. Qué datos maneja</h2>
-<p>La plataforma guarda solo los datos de la empresa y lo necesario para LeadMatch. Lo que se envía a DynamicPricing, a SmartRoute y a <code>/lead-match/match</code> se usa para responder y se descarta.</p>
+<p>La plataforma guarda los datos de la empresa, lo necesario para LeadMatch y los grafos y estimaciones causales que pidas guardar. Lo que se envía a DynamicPricing, a SmartRoute y a <code>/lead-match/match</code>, y los datos para estimar un efecto, se usan para responder y se descartan.</p>
 <div class="graph">{{INFO}}</div>
 <h3>Cómo leer el grafo</h3>
 <ul>
@@ -596,6 +670,15 @@ BODY_ES = """
 <li><code>not_adjustable</code>: consecuencias del tratamiento, por las que no conviene ajustar.</li>
 <li><code>proposed_adjustment</code>: si mandaste una propuesta, indica si es válida y qué le falta o le sobra.</li>
 </ul>
+<h3>Guardar un grafo</h3>
+<p>Así no hace falta mandarlo entero en cada pedido. Guardalo con un nombre y después usá <code>"graph_id"</code> en lugar de <code>"dag"</code>, tanto en <code>/causal/dag/identify</code> como en <code>/causal/effects</code>.</p>
+<div class="table"><table>
+<tr><th>Acción</th><th>Ruta</th><th>Detalle</th></tr>
+<tr><td>Guardar</td><td><code>POST /api/v1/causal/graphs</code></td><td>Recibe <code>name</code> y <code>dag</code>. Si el nombre ya existe, crea la versión siguiente; las anteriores no cambian.</td></tr>
+<tr><td>Listar</td><td><code>GET /api/v1/causal/graphs</code></td><td>Todas las versiones, con su <code>id</code>.</td></tr>
+<tr><td>Ver</td><td><code>GET /api/v1/causal/graphs/{id}</code></td><td>El grafo completo.</td></tr>
+<tr><td>Borrar</td><td><code>DELETE /api/v1/causal/graphs/{id}</code></td><td>Borra una versión, sin vuelta atrás. Si una estimación guardada la usa, responde 409.</td></tr>
+</table></div>
 <div class="note"><strong>La respuesta vale lo que valga el grafo.</strong> La API no puede saber si olvidaste una causa: solo trabaja con lo que declarás.</div>
 </section>
 
@@ -605,10 +688,11 @@ BODY_ES = """
 <h3>Qué mandar</h3>
 <div class="table"><table>
 <tr><th>Campo</th><th>Significado</th></tr>
-<tr><td><code>dag</code>, <code>treatment</code>, <code>outcome</code></td><td>El grafo, la acción y el resultado, igual que en <code>/causal/dag/identify</code>.</td></tr>
+<tr><td><code>dag</code>, <code>treatment</code>, <code>outcome</code></td><td>El grafo, la acción y el resultado, igual que en <code>/causal/dag/identify</code>. En vez de <code>dag</code> podés mandar <code>graph_id</code>.</td></tr>
 <tr><td><code>data</code></td><td>Una lista por variable, todas del mismo largo. La acción vale 0 o 1. Los textos se toman como categorías.</td></tr>
 <tr><td><code>adjustment_set</code></td><td>Opcional: por qué variables ajustar. Tiene que ser válido según el grafo.</td></tr>
 <tr><td><code>negative_control_outcome</code></td><td>Opcional y muy recomendable: algo que la acción no pudo cambiar, como las ventas del mes anterior. Si aparece un efecto ahí, falta alguna causa.</td></tr>
+<tr><td><code>save</code>, <code>label</code></td><td>Opcionales: <code>"save": true</code> guarda la estimación y <code>label</code> le pone un nombre.</td></tr>
 </table></div>
 <h3>Cómo leer la respuesta</h3>
 <ul>
@@ -620,6 +704,15 @@ BODY_ES = """
 <li><code>e_value</code>: qué tan fuerte tendría que ser una causa omitida para explicar todo el efecto. Cerca de 1, alcanza con una muy débil.</li>
 <li><code>warnings</code>: lo que conviene revisar antes de usar el resultado.</li>
 </ul>
+<h3>Guardar la estimación</h3>
+<p>Con <code>"save": true</code>, la respuesta trae un <code>run_id</code>. Quedan guardados el grafo, los parámetros y el resultado, para revisar más adelante cómo se llegó a un número.</p>
+<div class="table"><table>
+<tr><th>Acción</th><th>Ruta</th><th>Detalle</th></tr>
+<tr><td>Listar</td><td><code>GET /api/v1/causal/runs</code></td><td>Efecto, intervalo y cantidad de avisos de cada una.</td></tr>
+<tr><td>Ver</td><td><code>GET /api/v1/causal/runs/{id}</code></td><td>El pedido sin los datos, en <code>request</code>, y la respuesta completa, en <code>result</code>.</td></tr>
+<tr><td>Borrar</td><td><code>DELETE /api/v1/causal/runs/{id}</code></td><td>Sin vuelta atrás.</td></tr>
+</table></div>
+<p><strong>Los datos no se guardan</strong>, solo una huella: <code>data_fingerprint</code>. Para repetir una estimación, mandá otra vez <code>request</code> con los mismos datos; si la huella y <code>method_version</code> coinciden, el resultado es el mismo. Los nombres de las variables y de sus categorías sí quedan guardados: no uses datos personales como categorías.</p>
 <div class="note"><strong>Ningún control detecta con certeza una causa que no declaraste.</strong> Para una decisión importante, un experimento con asignación al azar es más confiable.</div>
 </section>
 
@@ -645,16 +738,16 @@ BODY_ES = """
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
 <tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; 10 variables de contexto; precios y costos entre 0,0001 y 1.000.000.000; hasta 1.000.000.000 de unidades en stock o ventas</td></tr>
 <tr><td>SmartRoute</td><td>100 paradas y 100 vehículos; horarios de hasta 10.000.000 de minutos</td></tr>
-<tr><td>Grafos causales</td><td>50 variables y 500 flechas</td></tr>
-<tr><td>Estimar un efecto</td><td>De 50 observaciones por grupo a 50.000 en total; 10 del grupo más chico por variable de ajuste; 20 categorías por variable; 10 pedidos por minuto</td></tr>
+<tr><td>Grafos causales</td><td>50 variables y 500 flechas; 200 versiones guardadas por empresa</td></tr>
+<tr><td>Estimar un efecto</td><td>De 50 observaciones por grupo a 50.000 en total; 10 del grupo más chico por variable de ajuste; 20 categorías por variable; 10 pedidos por minuto; 500 estimaciones guardadas por empresa</td></tr>
 <tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo; <code>time_on_site_minutes</code> hasta 10.080 (una semana) y <code>company_size</code> hasta 10.000.000, también en el histórico para entrenar</td></tr>
 </table></div>
 <div class="table"><table>
 <tr><th>Código</th><th>Qué pasó</th><th>Qué hacer</th></tr>
 <tr><td>400</td><td>El archivo no es válido o no parece un dataset de leads</td><td>Revisá el formato y las columnas</td></tr>
 <tr><td>401</td><td>Falta la clave o no es válida</td><td>Revisá el header <code>X-API-Key</code></td></tr>
-<tr><td>404</td><td>El dataset no existe o es de otra empresa</td><td>Revisá el <code>id</code></td></tr>
-<tr><td>409</td><td>El email ya está registrado, se llegó al tope de datasets o el archivo de un dataset ya no está en el servidor</td><td>Usá la clave existente, borrá datasets que no uses o volvé a subir el archivo con <code>PUT</code></td></tr>
+<tr><td>404</td><td>El dataset, el grafo o la estimación no existe o es de otra empresa</td><td>Revisá el <code>id</code></td></tr>
+<tr><td>409</td><td>El email ya está registrado, se llegó a un tope de lo que se puede guardar, el archivo de un dataset ya no está en el servidor o el grafo que querés borrar está en uso</td><td>Usá la clave existente, borrá lo que no uses o volvé a subir el archivo con <code>PUT</code></td></tr>
 <tr><td>413</td><td>El archivo o el pedido es demasiado grande</td><td>Reducilo o dividilo</td></tr>
 <tr><td>422</td><td>Faltan datos, tienen un formato incorrecto (por ejemplo, <code>Infinity</code> o <code>NaN</code> en un número) o el pedido supera un tope</td><td>El detalle de la respuesta indica el campo o la columna</td></tr>
 <tr><td>429</td><td>Se superó un límite de pedidos</td><td>Esperá y reintentá</td></tr>
@@ -690,7 +783,7 @@ BODY_ES = """
 <li>Solo se busca el ajuste por puerta trasera, para el efecto total de una acción de sí o no. No sirven todavía para acciones graduales, como distintos niveles de precio.</li>
 <li>Los modelos captan relaciones rectas, curvas simples, quiebres y combinaciones de a dos variables, según el tamaño de la muestra. Una relación muy abrupta o con valores extremos puede sesgar el resultado sin que aparezca un aviso.</li>
 <li>El intervalo supone observaciones independientes. Con muchas filas del mismo cliente o producto, sale más angosto de lo que corresponde.</li>
-<li>No se guardan los grafos, los datos ni los resultados.</li>
+<li>Los datos nunca se guardan: para repetir una estimación tenés que conservarlos vos.</li>
 <li>DynamicPricing y LeadMatch no toman estos grafos ni estas estimaciones: el contexto para los precios lo elegís vos.</li>
 </ul>
 </section>
@@ -757,7 +850,7 @@ BODY_EN = """
 </section>
 
 <section id="operation"><h2>3. How it works</h2>
-<p>Every request first goes through four controls, in this order. It then follows one of the five lines, depending on the route called.</p>
+<p>Every request first goes through four controls, in this order. It then follows one of the seven lines, depending on the route called.</p>
 <div class="graph">{{FLOW}}</div>{{LEGEND}}
 <h3>How to read the graph</h3>
 <ul>
@@ -765,11 +858,12 @@ BODY_EN = """
 <li><strong>DynamicPricing and SmartRoute:</strong> they calculate everything from the request itself and store nothing.</li>
 <li><strong>Data upload and Training:</strong> these are optional and only serve LeadMatch. The uploaded file feeds the logistic regression, which produces a new version in the model registry.</li>
 <li><strong>LeadMatch:</strong> it uses the company's current model. If there is none yet, it scores with a fallback formula and says so with <code>used_default_scoring: true</code>.</li>
+<li><strong>Causal graphs and Estimate an effect:</strong> the graph says which variables to adjust for, and the data gives the effect. You can send the graph in the request or save it and use its <code>graph_id</code>. The result is saved only if you ask for it.</li>
 </ul>
 </section>
 
 <section id="information"><h2>4. What data it handles</h2>
-<p>The platform stores only company data and what LeadMatch needs. Whatever you send to DynamicPricing, SmartRoute and <code>/lead-match/match</code> is used to respond and then discarded.</p>
+<p>The platform stores company data, what LeadMatch needs, and the causal graphs and estimates you ask it to save. Whatever you send to DynamicPricing, SmartRoute and <code>/lead-match/match</code>, and the data for estimating an effect, is used to respond and then discarded.</p>
 <div class="graph">{{INFO}}</div>
 <h3>How to read the graph</h3>
 <ul>
@@ -901,6 +995,15 @@ BODY_EN = """
 <li><code>not_adjustable</code>: consequences of the treatment, which you should not adjust for.</li>
 <li><code>proposed_adjustment</code>: if you sent a proposal, says whether it is valid and what is missing or should not be there.</li>
 </ul>
+<h3>Save a graph</h3>
+<p>This way you do not need to send it in full every time. Save it under a name and then use <code>"graph_id"</code> instead of <code>"dag"</code>, both in <code>/causal/dag/identify</code> and in <code>/causal/effects</code>.</p>
+<div class="table"><table>
+<tr><th>Action</th><th>Route</th><th>Details</th></tr>
+<tr><td>Save</td><td><code>POST /api/v1/causal/graphs</code></td><td>Takes <code>name</code> and <code>dag</code>. If the name already exists, it creates the next version; earlier ones do not change.</td></tr>
+<tr><td>List</td><td><code>GET /api/v1/causal/graphs</code></td><td>Every version, with its <code>id</code>.</td></tr>
+<tr><td>View</td><td><code>GET /api/v1/causal/graphs/{id}</code></td><td>The full graph.</td></tr>
+<tr><td>Delete</td><td><code>DELETE /api/v1/causal/graphs/{id}</code></td><td>Deletes one version, permanently. If a saved estimate uses it, returns 409.</td></tr>
+</table></div>
 <div class="note"><strong>The answer is only as good as the graph.</strong> The API cannot know whether you forgot a cause: it only works with what you declare.</div>
 </section>
 
@@ -910,10 +1013,11 @@ BODY_EN = """
 <h3>What to send</h3>
 <div class="table"><table>
 <tr><th>Field</th><th>Meaning</th></tr>
-<tr><td><code>dag</code>, <code>treatment</code>, <code>outcome</code></td><td>The graph, the action and the outcome, as in <code>/causal/dag/identify</code>.</td></tr>
+<tr><td><code>dag</code>, <code>treatment</code>, <code>outcome</code></td><td>The graph, the action and the outcome, as in <code>/causal/dag/identify</code>. Instead of <code>dag</code> you can send <code>graph_id</code>.</td></tr>
 <tr><td><code>data</code></td><td>One list per variable, all the same length. The action is 0 or 1. Text is treated as categories.</td></tr>
 <tr><td><code>adjustment_set</code></td><td>Optional: which variables to adjust for. It must be valid according to the graph.</td></tr>
 <tr><td><code>negative_control_outcome</code></td><td>Optional and strongly recommended: something the action could not change, such as last month's sales. If an effect shows up there, a cause is missing.</td></tr>
+<tr><td><code>save</code>, <code>label</code></td><td>Optional: <code>"save": true</code> saves the estimate and <code>label</code> gives it a name.</td></tr>
 </table></div>
 <h3>How to read the response</h3>
 <ul>
@@ -925,6 +1029,15 @@ BODY_EN = """
 <li><code>e_value</code>: how strong an omitted cause would have to be to explain the whole effect. Close to 1, a very weak one is enough.</li>
 <li><code>warnings</code>: what to review before using the result.</li>
 </ul>
+<h3>Save the estimate</h3>
+<p>With <code>"save": true</code>, the response includes a <code>run_id</code>. The graph, the parameters and the result are saved, so you can review later how a number was reached.</p>
+<div class="table"><table>
+<tr><th>Action</th><th>Route</th><th>Details</th></tr>
+<tr><td>List</td><td><code>GET /api/v1/causal/runs</code></td><td>Effect, interval and number of warnings for each one.</td></tr>
+<tr><td>View</td><td><code>GET /api/v1/causal/runs/{id}</code></td><td>The request without the data, in <code>request</code>, and the full response, in <code>result</code>.</td></tr>
+<tr><td>Delete</td><td><code>DELETE /api/v1/causal/runs/{id}</code></td><td>Permanent.</td></tr>
+</table></div>
+<p><strong>The data is not saved</strong>, only a fingerprint: <code>data_fingerprint</code>. To repeat an estimate, send <code>request</code> again with the same data; if the fingerprint and <code>method_version</code> match, the result is the same. Names of variables and of their categories are saved: do not use personal data as categories.</p>
 <div class="note"><strong>No check can reliably detect a cause you did not declare.</strong> For an important decision, an experiment with random assignment is more reliable.</div>
 </section>
 
@@ -950,16 +1063,16 @@ BODY_EN = """
 <tr><td>Size</td><td>25 MB per file and 10 MB per JSON request</td></tr>
 <tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; 10 context variables; prices and costs between 0.0001 and 1,000,000,000; up to 1,000,000,000 units in stock or sales</td></tr>
 <tr><td>SmartRoute</td><td>100 stops and 100 vehicles; times up to 10,000,000 minutes</td></tr>
-<tr><td>Causal graphs</td><td>50 variables and 500 arrows</td></tr>
-<tr><td>Estimating an effect</td><td>From 50 observations per group to 50,000 in total; 10 from the smaller group per adjustment variable; 20 categories per variable; 10 requests per minute</td></tr>
+<tr><td>Causal graphs</td><td>50 variables and 500 arrows; 200 saved versions per company</td></tr>
+<tr><td>Estimating an effect</td><td>From 50 observations per group to 50,000 in total; 10 from the smaller group per adjustment variable; 20 categories per variable; 10 requests per minute; 500 saved estimates per company</td></tr>
 <tr><td>LeadMatch</td><td>1,000 leads, 200 sales reps and 2,000,000 lead-by-slot combinations; <code>time_on_site_minutes</code> up to 10,080 (one week) and <code>company_size</code> up to 10,000,000, also in the training history</td></tr>
 </table></div>
 <div class="table"><table>
 <tr><th>Code</th><th>What happened</th><th>What to do</th></tr>
 <tr><td>400</td><td>The file is invalid or does not look like a leads dataset</td><td>Check the format and columns</td></tr>
 <tr><td>401</td><td>The key is missing or invalid</td><td>Check the <code>X-API-Key</code> header</td></tr>
-<tr><td>404</td><td>The dataset does not exist or belongs to another company</td><td>Check the <code>id</code></td></tr>
-<tr><td>409</td><td>The email is already registered, the dataset limit was reached, or a dataset's file is no longer on the server</td><td>Use the existing key, delete datasets you no longer use, or upload the file again with <code>PUT</code></td></tr>
+<tr><td>404</td><td>The dataset, graph or estimate does not exist or belongs to another company</td><td>Check the <code>id</code></td></tr>
+<tr><td>409</td><td>The email is already registered, a storage limit was reached, a dataset's file is no longer on the server, or the graph you want to delete is in use</td><td>Use the existing key, delete what you no longer use, or upload the file again with <code>PUT</code></td></tr>
 <tr><td>413</td><td>The file or request is too large</td><td>Reduce or split it</td></tr>
 <tr><td>422</td><td>Data is missing, badly formatted (for example, <code>Infinity</code> or <code>NaN</code> in a number), or the request exceeds a cap</td><td>The response detail names the field or column</td></tr>
 <tr><td>429</td><td>A request limit was exceeded</td><td>Wait and retry</td></tr>
@@ -995,7 +1108,7 @@ BODY_EN = """
 <li>Only back-door adjustment is searched, for the total effect of a yes-or-no action. They do not yet work for gradual actions, such as different price levels.</li>
 <li>The models capture straight relationships, simple curves, bends and combinations of two variables, depending on sample size. A very steep relationship or one with extreme values can bias the result without a warning.</li>
 <li>The interval assumes independent observations. With many rows from the same customer or product, it comes out narrower than it should.</li>
-<li>Graphs, data and results are not stored.</li>
+<li>Data is never stored: to repeat an estimate you need to keep it yourself.</li>
 <li>DynamicPricing and LeadMatch do not read these graphs or estimates: you choose the context for prices.</li>
 </ul>
 </section>

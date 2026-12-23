@@ -21,6 +21,9 @@ from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
 FOLDS = 5
+# Queda en cada estimación guardada. Subirla al cambiar algo que altere los resultados.
+METHOD_VERSION = "1"
+
 Z_95 = 1.959964
 # Solo evita dividir por casi cero. No reemplaza al control de solapamiento.
 PROPENSITY_CLIP = 0.01
