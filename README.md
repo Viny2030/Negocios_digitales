@@ -48,6 +48,18 @@ Además cada uno tiene sus propios módulos de dominio:
   (entrenamiento del pipeline de scikit-learn) y `matching.py` (matching húngaro con
   capacidad y afinidad por especialidad).
 
+### Grafos causales (`app/cases/causal/`)
+
+No es un cuarto producto: es la base para medir efectos sin confundir causa con coincidencia.
+`graph.py` valida el grafo y busca el conjunto mínimo de ajuste con networkx.
+
+- `POST /api/v1/causal/dag/validate` — revisa que el grafo sea un DAG y lista sus problemas.
+- `POST /api/v1/causal/dag/identify` — dice si el efecto se puede estimar con las variables
+  observadas (criterio de puerta trasera), por cuáles ajustar, y revisa un ajuste propuesto.
+
+No reciben datos, no estiman efectos y no guardan nada. DynamicPricing y LeadMatch todavía
+no los usan.
+
 ## Multi-tenant: empresas y datasets
 
 1. La empresa se registra: `POST /api/v1/companies` → recibe un `api_key`, que **se
@@ -151,6 +163,7 @@ app/
   cases/
     dynamic_pricing/   # schemas.py, elasticity.py, optimizer.py, service.py, router.py
     smart_route/       # schemas.py, solver.py, service.py, router.py
+    causal/            # schemas.py, graph.py, service.py, router.py
     lead_match/         # schemas.py, scoring.py, train.py, matching.py, service.py, router.py
   main.py        # instancia FastAPI, monta todos los routers
 scripts/
@@ -358,6 +371,7 @@ aparte e indicar la URL de la API en el campo correspondiente.
 | Cuerpo JSON | 10 MB (`MAX_JSON_BODY_BYTES`) | 413 |
 | DynamicPricing | 500 SKU; 5.000 eventos de compra por SKU | 422 |
 | SmartRoute | 100 paradas y 100 vehículos | 422 |
+| Grafos causales | 50 variables y 500 flechas | 422 |
 | LeadMatch | 1.000 leads, 200 vendedores, 2.000.000 de combinaciones lead x cupo | 422 |
 
 También dan 422 los números fuera de rango: más de 1.000.000.000 de unidades (stock o

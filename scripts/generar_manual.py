@@ -416,6 +416,7 @@ BODY_ES = """
 <li><a href="#pricing">DynamicPricing</a></li>
 <li><a href="#route">SmartRoute</a></li>
 <li><a href="#lead">LeadMatch</a></li>
+<li><a href="#causal">Grafos causales</a></li>
 <li><a href="#datasets">Administrar datasets</a></li>
 <li><a href="#limites">Límites y errores</a></li>
 <li><a href="#limitaciones">Limitaciones actuales</a></li>
@@ -564,7 +565,37 @@ BODY_ES = """
 <p>Se conservan las últimas 20 versiones. Las más viejas se borran al entrenar, salvo la vigente.</p>
 </section>
 
-<section id="datasets"><h2>8. Administrar datasets</h2>
+<section id="causal"><h2>8. Grafos causales</h2>
+<p>Sirven para saber, antes de medir un efecto, si los datos que tenés alcanzan y por qué variables hay que ajustar. Por ejemplo: si en temporada alta subís el precio y también vendés más, comparar precios y ventas sin tener en cuenta la temporada da un resultado engañoso.</p>
+<p>Vos describís qué variable influye en cuál. La API no recibe datos ni calcula el efecto: solo revisa el grafo.</p>
+<h3>Revisar el grafo</h3>
+<p><code>POST /api/v1/causal/dag/validate</code> recibe <code>nodes</code> (variables) y <code>edges</code> (flechas de causa a efecto). Informa todos los problemas juntos: ciclos, repeticiones y variables sin declarar. Marcá con <code>"observed": false</code> las que influyen pero no podés medir: declararlas es lo que permite detectar que falta un dato.</p>
+<h3>Saber por qué variables ajustar</h3>
+<pre><code>curl -X POST http://localhost:8000/api/v1/causal/dag/identify \\
+  -H "X-API-Key: TU_CLAVE" -H "Content-Type: application/json" \\
+  -d '{
+    "dag": {
+      "nodes": [{"name": "temporada"}, {"name": "precio"}, {"name": "visitas"}, {"name": "ventas"}],
+      "edges": [
+        {"source": "temporada", "target": "precio"}, {"source": "temporada", "target": "ventas"},
+        {"source": "precio", "target": "visitas"}, {"source": "visitas", "target": "ventas"}
+      ]
+    },
+    "treatment": "precio", "outcome": "ventas", "proposed_adjustment": ["visitas"]
+  }'</code></pre>
+<p>En este ejemplo hay que ajustar por <code>temporada</code>, y la propuesta de ajustar por <code>visitas</code> se rechaza, porque son parte del efecto del precio.</p>
+<h3>Cómo leer la respuesta</h3>
+<ul>
+<li><code>identifiable_by_backdoor</code>: <code>true</code> si alcanza con ajustar por variables que podés medir. <code>false</code> no descarta otros métodos, como un experimento.</li>
+<li><code>adjustment_set</code>: las variables por las que ajustar. Una lista vacía significa que no hace falta; puede haber otros conjuntos igual de válidos.</li>
+<li><code>open_path</code>: si no se puede, el camino de confusión que queda abierto.</li>
+<li><code>not_adjustable</code>: consecuencias del tratamiento, por las que no conviene ajustar.</li>
+<li><code>proposed_adjustment</code>: si mandaste una propuesta, indica si es válida y qué le falta o le sobra.</li>
+</ul>
+<div class="note"><strong>La respuesta vale lo que valga el grafo.</strong> La API no puede saber si olvidaste una causa: solo trabaja con lo que declarás.</div>
+</section>
+
+<section id="datasets"><h2>9. Administrar datasets</h2>
 <div class="table"><table>
 <tr><th>Acción</th><th>Ruta</th><th>Detalle</th></tr>
 <tr><td>Subir</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>Un archivo idéntico a otro ya subido no se duplica.</td></tr>
@@ -577,7 +608,7 @@ BODY_ES = """
 <p>Cada empresa puede tener hasta 50 datasets y 500 MB en total. Al llegar al tope, borrá los que ya no uses o reemplazá uno existente.</p>
 </section>
 
-<section id="limites"><h2>9. Límites y errores</h2>
+<section id="limites"><h2>10. Límites y errores</h2>
 <div class="table"><table>
 <tr><th>Límite</th><th>Valor</th></tr>
 <tr><td>Pedidos por empresa</td><td>120 por minuto; <code>/train</code>, 5; subir o reemplazar datasets, 10</td></tr>
@@ -586,6 +617,7 @@ BODY_ES = """
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
 <tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000; hasta 1.000.000.000 de unidades en stock o ventas</td></tr>
 <tr><td>SmartRoute</td><td>100 paradas y 100 vehículos; horarios de hasta 10.000.000 de minutos</td></tr>
+<tr><td>Grafos causales</td><td>50 variables y 500 flechas</td></tr>
 <tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo; <code>time_on_site_minutes</code> hasta 10.080 (una semana) y <code>company_size</code> hasta 10.000.000, también en el histórico para entrenar</td></tr>
 </table></div>
 <div class="table"><table>
@@ -600,7 +632,7 @@ BODY_ES = """
 </table></div>
 </section>
 
-<section id="limitaciones"><h2>10. Limitaciones actuales</h2>
+<section id="limitaciones"><h2>11. Limitaciones actuales</h2>
 <p>Conviene conocerlas antes de usar los resultados en una decisión real.</p>
 <h3>DynamicPricing</h3>
 <ul>
@@ -623,9 +655,14 @@ BODY_ES = """
 <li>El alta no verifica el email, y el error 409 permite saber si un email ya está registrado. El email no distingue mayúsculas: se guarda en minúsculas.</li>
 <li>El historial de modelos guarda las últimas 20 versiones por empresa, y el espacio para datasets es de 50 archivos y 500 MB por empresa.</li>
 </ul>
+<h3>Grafos causales</h3>
+<ul>
+<li>Solo se busca el ajuste por puerta trasera, para el efecto total de un tratamiento. No estiman efectos ni guardan los grafos.</li>
+<li>DynamicPricing y LeadMatch todavía no usan estos grafos en sus recomendaciones.</li>
+</ul>
 </section>
 
-<section id="operacion"><h2>11. Instalación</h2>
+<section id="operacion"><h2>12. Instalación</h2>
 <p>Para quien instala la plataforma. Requiere Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
@@ -651,6 +688,7 @@ BODY_EN = """
 <li><a href="#pricing">DynamicPricing</a></li>
 <li><a href="#route">SmartRoute</a></li>
 <li><a href="#lead">LeadMatch</a></li>
+<li><a href="#causal">Causal graphs</a></li>
 <li><a href="#datasets">Managing datasets</a></li>
 <li><a href="#limits">Limits and errors</a></li>
 <li><a href="#limitations">Current limitations</a></li>
@@ -799,7 +837,37 @@ BODY_EN = """
 <p>The last 20 versions are kept. Older ones are deleted when training, except the current one.</p>
 </section>
 
-<section id="datasets"><h2>8. Managing datasets</h2>
+<section id="causal"><h2>8. Causal graphs</h2>
+<p>Use them to find out, before measuring an effect, whether your data is enough and which variables to adjust for. For example: if you raise prices in high season and also sell more, comparing prices and sales without accounting for the season gives a misleading result.</p>
+<p>You describe which variable influences which. The API receives no data and does not calculate the effect: it only reviews the graph.</p>
+<h3>Check the graph</h3>
+<p><code>POST /api/v1/causal/dag/validate</code> takes <code>nodes</code> (variables) and <code>edges</code> (arrows from cause to effect). It reports every problem at once: cycles, repetitions and undeclared variables. Mark variables that matter but you cannot measure with <code>"observed": false</code>: declaring them is what makes it possible to detect missing data. Messages and problem codes are in Spanish.</p>
+<h3>Find out which variables to adjust for</h3>
+<pre><code>curl -X POST http://localhost:8000/api/v1/causal/dag/identify \\
+  -H "X-API-Key: YOUR_KEY" -H "Content-Type: application/json" \\
+  -d '{
+    "dag": {
+      "nodes": [{"name": "season"}, {"name": "price"}, {"name": "visits"}, {"name": "sales"}],
+      "edges": [
+        {"source": "season", "target": "price"}, {"source": "season", "target": "sales"},
+        {"source": "price", "target": "visits"}, {"source": "visits", "target": "sales"}
+      ]
+    },
+    "treatment": "price", "outcome": "sales", "proposed_adjustment": ["visits"]
+  }'</code></pre>
+<p>In this example you need to adjust for <code>season</code>, and the proposal to adjust for <code>visits</code> is rejected, because visits are part of the effect of price.</p>
+<h3>How to read the response</h3>
+<ul>
+<li><code>identifiable_by_backdoor</code>: <code>true</code> if adjusting for variables you can measure is enough. <code>false</code> does not rule out other methods, such as an experiment.</li>
+<li><code>adjustment_set</code>: the variables to adjust for. An empty list means no adjustment is needed; other sets may be equally valid.</li>
+<li><code>open_path</code>: if it is not possible, the confounding path that stays open.</li>
+<li><code>not_adjustable</code>: consequences of the treatment, which you should not adjust for.</li>
+<li><code>proposed_adjustment</code>: if you sent a proposal, says whether it is valid and what is missing or should not be there.</li>
+</ul>
+<div class="note"><strong>The answer is only as good as the graph.</strong> The API cannot know whether you forgot a cause: it only works with what you declare.</div>
+</section>
+
+<section id="datasets"><h2>9. Managing datasets</h2>
 <div class="table"><table>
 <tr><th>Action</th><th>Route</th><th>Details</th></tr>
 <tr><td>Upload</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>A file identical to one already uploaded is not duplicated.</td></tr>
@@ -812,7 +880,7 @@ BODY_EN = """
 <p>Each company can have up to 50 datasets and 500 MB in total. When you reach the limit, delete the ones you no longer use or replace an existing one.</p>
 </section>
 
-<section id="limits"><h2>9. Limits and errors</h2>
+<section id="limits"><h2>10. Limits and errors</h2>
 <div class="table"><table>
 <tr><th>Limit</th><th>Value</th></tr>
 <tr><td>Requests per company</td><td>120 per minute; <code>/train</code>, 5; uploading or replacing datasets, 10</td></tr>
@@ -821,6 +889,7 @@ BODY_EN = """
 <tr><td>Size</td><td>25 MB per file and 10 MB per JSON request</td></tr>
 <tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; prices and costs between 0.0001 and 1,000,000,000; up to 1,000,000,000 units in stock or sales</td></tr>
 <tr><td>SmartRoute</td><td>100 stops and 100 vehicles; times up to 10,000,000 minutes</td></tr>
+<tr><td>Causal graphs</td><td>50 variables and 500 arrows</td></tr>
 <tr><td>LeadMatch</td><td>1,000 leads, 200 sales reps and 2,000,000 lead-by-slot combinations; <code>time_on_site_minutes</code> up to 10,080 (one week) and <code>company_size</code> up to 10,000,000, also in the training history</td></tr>
 </table></div>
 <div class="table"><table>
@@ -835,7 +904,7 @@ BODY_EN = """
 </table></div>
 </section>
 
-<section id="limitations"><h2>10. Current limitations</h2>
+<section id="limitations"><h2>11. Current limitations</h2>
 <p>These are worth knowing before you use the results in a real decision.</p>
 <h3>DynamicPricing</h3>
 <ul>
@@ -858,9 +927,14 @@ BODY_EN = """
 <li>Sign-up does not verify the email, and the 409 error reveals whether an email is already registered. The email is case-insensitive: it is stored in lowercase.</li>
 <li>The model history keeps the last 20 versions per company, and dataset storage is limited to 50 files and 500 MB per company.</li>
 </ul>
+<h3>Causal graphs</h3>
+<ul>
+<li>Only back-door adjustment is searched, for the total effect of one treatment. They do not estimate effects or store graphs.</li>
+<li>DynamicPricing and LeadMatch do not use these graphs in their recommendations yet.</li>
+</ul>
 </section>
 
-<section id="install"><h2>11. Installation</h2>
+<section id="install"><h2>12. Installation</h2>
 <p>For whoever installs the platform. Requires Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env

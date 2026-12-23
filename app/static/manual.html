@@ -90,6 +90,7 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <li><a href="#pricing">DynamicPricing</a></li>
 <li><a href="#route">SmartRoute</a></li>
 <li><a href="#lead">LeadMatch</a></li>
+<li><a href="#causal">Grafos causales</a></li>
 <li><a href="#datasets">Administrar datasets</a></li>
 <li><a href="#limites">Límites y errores</a></li>
 <li><a href="#limitaciones">Limitaciones actuales</a></li>
@@ -238,7 +239,37 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <p>Se conservan las últimas 20 versiones. Las más viejas se borran al entrenar, salvo la vigente.</p>
 </section>
 
-<section id="datasets"><h2>8. Administrar datasets</h2>
+<section id="causal"><h2>8. Grafos causales</h2>
+<p>Sirven para saber, antes de medir un efecto, si los datos que tenés alcanzan y por qué variables hay que ajustar. Por ejemplo: si en temporada alta subís el precio y también vendés más, comparar precios y ventas sin tener en cuenta la temporada da un resultado engañoso.</p>
+<p>Vos describís qué variable influye en cuál. La API no recibe datos ni calcula el efecto: solo revisa el grafo.</p>
+<h3>Revisar el grafo</h3>
+<p><code>POST /api/v1/causal/dag/validate</code> recibe <code>nodes</code> (variables) y <code>edges</code> (flechas de causa a efecto). Informa todos los problemas juntos: ciclos, repeticiones y variables sin declarar. Marcá con <code>"observed": false</code> las que influyen pero no podés medir: declararlas es lo que permite detectar que falta un dato.</p>
+<h3>Saber por qué variables ajustar</h3>
+<pre><code>curl -X POST http://localhost:8000/api/v1/causal/dag/identify \
+  -H "X-API-Key: TU_CLAVE" -H "Content-Type: application/json" \
+  -d '{
+    "dag": {
+      "nodes": [{"name": "temporada"}, {"name": "precio"}, {"name": "visitas"}, {"name": "ventas"}],
+      "edges": [
+        {"source": "temporada", "target": "precio"}, {"source": "temporada", "target": "ventas"},
+        {"source": "precio", "target": "visitas"}, {"source": "visitas", "target": "ventas"}
+      ]
+    },
+    "treatment": "precio", "outcome": "ventas", "proposed_adjustment": ["visitas"]
+  }'</code></pre>
+<p>En este ejemplo hay que ajustar por <code>temporada</code>, y la propuesta de ajustar por <code>visitas</code> se rechaza, porque son parte del efecto del precio.</p>
+<h3>Cómo leer la respuesta</h3>
+<ul>
+<li><code>identifiable_by_backdoor</code>: <code>true</code> si alcanza con ajustar por variables que podés medir. <code>false</code> no descarta otros métodos, como un experimento.</li>
+<li><code>adjustment_set</code>: las variables por las que ajustar. Una lista vacía significa que no hace falta; puede haber otros conjuntos igual de válidos.</li>
+<li><code>open_path</code>: si no se puede, el camino de confusión que queda abierto.</li>
+<li><code>not_adjustable</code>: consecuencias del tratamiento, por las que no conviene ajustar.</li>
+<li><code>proposed_adjustment</code>: si mandaste una propuesta, indica si es válida y qué le falta o le sobra.</li>
+</ul>
+<div class="note"><strong>La respuesta vale lo que valga el grafo.</strong> La API no puede saber si olvidaste una causa: solo trabaja con lo que declarás.</div>
+</section>
+
+<section id="datasets"><h2>9. Administrar datasets</h2>
 <div class="table"><table>
 <tr><th>Acción</th><th>Ruta</th><th>Detalle</th></tr>
 <tr><td>Subir</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>Un archivo idéntico a otro ya subido no se duplica.</td></tr>
@@ -251,7 +282,7 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <p>Cada empresa puede tener hasta 50 datasets y 500 MB en total. Al llegar al tope, borrá los que ya no uses o reemplazá uno existente.</p>
 </section>
 
-<section id="limites"><h2>9. Límites y errores</h2>
+<section id="limites"><h2>10. Límites y errores</h2>
 <div class="table"><table>
 <tr><th>Límite</th><th>Valor</th></tr>
 <tr><td>Pedidos por empresa</td><td>120 por minuto; <code>/train</code>, 5; subir o reemplazar datasets, 10</td></tr>
@@ -260,6 +291,7 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
 <tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000; hasta 1.000.000.000 de unidades en stock o ventas</td></tr>
 <tr><td>SmartRoute</td><td>100 paradas y 100 vehículos; horarios de hasta 10.000.000 de minutos</td></tr>
+<tr><td>Grafos causales</td><td>50 variables y 500 flechas</td></tr>
 <tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo; <code>time_on_site_minutes</code> hasta 10.080 (una semana) y <code>company_size</code> hasta 10.000.000, también en el histórico para entrenar</td></tr>
 </table></div>
 <div class="table"><table>
@@ -274,7 +306,7 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 </table></div>
 </section>
 
-<section id="limitaciones"><h2>10. Limitaciones actuales</h2>
+<section id="limitaciones"><h2>11. Limitaciones actuales</h2>
 <p>Conviene conocerlas antes de usar los resultados en una decisión real.</p>
 <h3>DynamicPricing</h3>
 <ul>
@@ -297,9 +329,14 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <li>El alta no verifica el email, y el error 409 permite saber si un email ya está registrado. El email no distingue mayúsculas: se guarda en minúsculas.</li>
 <li>El historial de modelos guarda las últimas 20 versiones por empresa, y el espacio para datasets es de 50 archivos y 500 MB por empresa.</li>
 </ul>
+<h3>Grafos causales</h3>
+<ul>
+<li>Solo se busca el ajuste por puerta trasera, para el efecto total de un tratamiento. No estiman efectos ni guardan los grafos.</li>
+<li>DynamicPricing y LeadMatch todavía no usan estos grafos en sus recomendaciones.</li>
+</ul>
 </section>
 
-<section id="operacion"><h2>11. Instalación</h2>
+<section id="operacion"><h2>12. Instalación</h2>
 <p>Para quien instala la plataforma. Requiere Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
