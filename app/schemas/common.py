@@ -28,6 +28,11 @@ Texto = Annotated[str, AfterValidator(_unicode_valido)]
 class CompanyCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     contact_email: EmailStr
+    invitation_code: Texto | None = Field(
+        default=None,
+        max_length=100,
+        description="Código de invitación, de un solo uso. Hace falta salvo que el alta esté abierta",
+    )
 
     @field_validator("name")
     @classmethod

@@ -8,3 +8,4 @@ fallan al resolver la relationship("Company") porque esa clase nunca se importó
 from app.models.causal import CausalGraph, CausalRun  # noqa: F401
 from app.models.company import Company  # noqa: F401
 from app.models.dataset import Dataset  # noqa: F401
+from app.models.invitation import Invitation  # noqa: F401

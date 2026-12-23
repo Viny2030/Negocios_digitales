@@ -108,6 +108,7 @@ INFO_NODES = [
     ("csv", 740, 30, 270, 104, "store"),
     ("current", 30, 205, 270, 72, "store"),
     ("model", 385, 190, 270, 104, "store"),
+    ("invitation", 30, 296, 270, 72, "store"),
     ("train_cols", 740, 190, 270, 72, "process"),
     ("unused_cols", 740, 290, 270, 72, "muted"),
     ("graph", 30, 385, 270, 88, "store"),
@@ -128,6 +129,8 @@ INFO_EDGES = [
     "M300 250 L385 250",
     # La empresa guarda grafos y estimaciones; una estimación puede usar un grafo guardado.
     "M30 82 L14 82 L14 429 L30 429",
+    # Cada invitación la usa una sola empresa, al registrarse.
+    "M14 332 L30 332",
     "M14 429 L14 505 L520 505 L520 489",
     "M300 429 L385 429",
     "M927 575 L927 437 L655 437",
@@ -213,6 +216,7 @@ GRAPH_TEXT = {
             ),
             "train_cols": ("Columnas que entrenan", ["origin, time_on_site_minutes,", "company_size, converted"]),
             "unused_cols": ("Columnas sin uso al entrenar", ["lead_id, rep_id"]),
+            "invitation": ("Invitación", ["tabla invitations", "la usa una sola empresa, al registrarse"]),
             "pricing_in": ("Datos de DynamicPricing", ["skus, purchase_events"]),
             "route_in": ("Datos de SmartRoute", ["depot, stops, vehicles"]),
             "match_in": ("Datos de LeadMatch", ["leads, reps"]),
@@ -313,6 +317,7 @@ GRAPH_TEXT = {
             ),
             "train_cols": ("Training columns", ["origin, time_on_site_minutes,", "company_size, converted"]),
             "unused_cols": ("Columns unused in training", ["lead_id, rep_id"]),
+            "invitation": ("Invitation", ["invitations table", "used by one company, at sign-up"]),
             "pricing_in": ("DynamicPricing data", ["skus, purchase_events"]),
             "route_in": ("SmartRoute data", ["depot, stops, vehicles"]),
             "match_in": ("LeadMatch data", ["leads, reps"]),
@@ -538,7 +543,8 @@ BODY_ES = """
 <h3>Registrar la empresa</h3>
 <pre><code>curl -X POST http://localhost:8000/api/v1/companies \\
   -H "Content-Type: application/json" \\
-  -d '{"name": "Empresa Demo", "contact_email": "demo@empresa.com"}'</code></pre>
+  -d '{"name": "Empresa Demo", "contact_email": "demo@empresa.com", "invitation_code": "TU_CODIGO"}'</code></pre>
+<p>El código de invitación te lo da quien administra la plataforma. Sirve para una sola empresa y vence. Si la instalación tiene el alta abierta, no hace falta.</p>
 <p>La respuesta trae el campo <code>api_key</code>.</p>
 <div class="note"><strong>Guardá la clave en ese momento.</strong> Se muestra una sola vez, porque la plataforma guarda únicamente una huella que no permite recuperarla.</div>
 <h3>Usar la clave</h3>
@@ -570,6 +576,7 @@ BODY_ES = """
 <h3>Cómo leer el grafo</h3>
 <ul>
 <li><strong>Empresa:</strong> de la clave se guarda solo la huella (<code>api_key_hash</code>) y sus primeros caracteres (<code>api_key_prefix</code>), que sirven para reconocerla.</li>
+<li><strong>Invitación:</strong> para quién es, cuándo vence y qué empresa la usó. Del código se guarda solo la huella.</li>
 <li><strong>Dataset y Archivo CSV:</strong> una empresa puede tener varios datasets. La tabla describe cada uno y el archivo queda en una carpeta propia de la empresa.</li>
 <li><strong>Columnas:</strong> el modelo aprende con cuatro columnas. <code>lead_id</code> y <code>rep_id</code> se aceptan en el archivo, pero no se usan para entrenar.</li>
 <li><strong>Versión de modelo y Versión vigente:</strong> cada entrenamiento agrega una versión, con sus métricas y el dataset que usó. <code>current.json</code> indica cuál se usa: una versión nueva solo pasa a ser la vigente si no es peor (ver <a href="#lead">LeadMatch</a>).</li>
@@ -806,6 +813,7 @@ BODY_ES = """
 <tr><th>Código</th><th>Qué pasó</th><th>Qué hacer</th></tr>
 <tr><td>400</td><td>El archivo no es válido o no parece un dataset de leads</td><td>Revisá el formato y las columnas</td></tr>
 <tr><td>401</td><td>Falta la clave o no es válida</td><td>Revisá el header <code>X-API-Key</code></td></tr>
+<tr><td>403</td><td>Para registrarse hace falta una invitación, y el código falta, está mal, venció o ya se usó</td><td>Pedile uno a quien administra la plataforma</td></tr>
 <tr><td>404</td><td>El dataset, el grafo o la estimación no existe o es de otra empresa</td><td>Revisá el <code>id</code></td></tr>
 <tr><td>409</td><td>El email ya está registrado, se llegó a un tope de lo que se puede guardar, el archivo de un dataset ya no está en el servidor o el grafo que querés borrar está en uso</td><td>Usá la clave existente, borrá lo que no uses o volvé a subir el archivo con <code>PUT</code></td></tr>
 <tr><td>413</td><td>El archivo o el pedido es demasiado grande</td><td>Reducilo o dividilo</td></tr>
@@ -842,7 +850,7 @@ BODY_ES = """
 </ul>
 <h3>Cuenta</h3>
 <ul>
-<li>El alta no verifica el email, y el error 409 permite saber si un email ya está registrado. El email no distingue mayúsculas: se guarda en minúsculas.</li>
+<li>El alta no verifica el email. El error 409 permite saber si un email ya está registrado; con el alta por invitación, solo a quien tiene un código válido. El email no distingue mayúsculas: se guarda en minúsculas.</li>
 <li>El historial de modelos guarda las últimas 20 versiones por empresa, y el espacio para datasets es de 50 archivos y 500 MB por empresa.</li>
 </ul>
 <h3>Grafos causales y efectos</h3>
@@ -864,6 +872,7 @@ uvicorn app.main:app</code></pre>
 <ul>
 <li><strong>Base existente:</strong> hacé un backup y corré <code>python migrar.py</code> antes de arrancar la versión nueva; la imagen de Docker lo hace sola. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir. Si dos empresas comparten email (sin distinguir mayúsculas), la migración se detiene sin cambios y lista los repetidos.</li>
 <li><strong>Producción:</strong> con <code>ENV=production</code>, que la imagen de Docker ya trae, la API no arranca sin PostgreSQL o sin una carpeta <code>storage/</code> escribible. <code>/health</code> responde 503 si la base no contesta.</li>
+<li><strong>Alta de empresas:</strong> en producción es por invitación. Creá un código para cada una con <code>python invitar.py "Nombre"</code>; se muestra una sola vez y vence a los 30 días (<code>--dias</code> lo cambia). <code>--listar</code> muestra las invitaciones y <code>--anular ID</code> borra una sin usar. En desarrollo el alta es abierta; <code>OPEN_REGISTRATION</code> (<code>true</code> o <code>false</code>) lo cambia en cualquiera de los dos casos.</li>
 <li><strong>Detrás de un proxy o PaaS:</strong> definí <code>CLIENT_IP_HEADER</code> o <code>TRUSTED_PROXY_HOPS</code> (ver <code>.env.example</code>). Si no, todos los clientes comparten los límites por IP.</li>
 <li><strong>Archivos:</strong> los datasets y modelos se guardan en <code>storage/</code>. En un PaaS, montá ahí un volumen persistente o se perderán al redesplegar.</li>
 <li><strong>Cuotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> y <code>MAX_MODEL_VERSIONS</code> cambian los topes por empresa.</li>
@@ -905,7 +914,8 @@ BODY_EN = """
 <h3>Register your company</h3>
 <pre><code>curl -X POST http://localhost:8000/api/v1/companies \\
   -H "Content-Type: application/json" \\
-  -d '{"name": "Demo Company", "contact_email": "demo@company.com"}'</code></pre>
+  -d '{"name": "Demo Company", "contact_email": "demo@company.com", "invitation_code": "YOUR_CODE"}'</code></pre>
+<p>The platform administrator gives you the invitation code. It works for one company only and it expires. If the installation has open sign-up, you do not need it.</p>
 <p>The response includes the <code>api_key</code> field.</p>
 <div class="note"><strong>Save the key right away.</strong> It is shown only once, because the platform stores just a fingerprint that cannot be turned back into the key.</div>
 <h3>Use the key</h3>
@@ -937,6 +947,7 @@ BODY_EN = """
 <h3>How to read the graph</h3>
 <ul>
 <li><strong>Company:</strong> only the key's fingerprint (<code>api_key_hash</code>) and its first characters (<code>api_key_prefix</code>), which help you recognize it, are stored.</li>
+<li><strong>Invitation:</strong> who it is for, when it expires and which company used it. Only the code's fingerprint is stored.</li>
 <li><strong>Dataset and CSV file:</strong> a company can have several datasets. The table describes each one, and the file lives in the company's own folder.</li>
 <li><strong>Columns:</strong> the model learns from four columns. <code>lead_id</code> and <code>rep_id</code> are accepted in the file but not used for training.</li>
 <li><strong>Model version and Current version:</strong> each training run adds a version, with its metrics and the dataset it used. <code>current.json</code> says which one is in use: a new version only becomes current if it is not worse (see <a href="#lead">LeadMatch</a>).</li>
@@ -1173,6 +1184,7 @@ BODY_EN = """
 <tr><th>Code</th><th>What happened</th><th>What to do</th></tr>
 <tr><td>400</td><td>The file is invalid or does not look like a leads dataset</td><td>Check the format and columns</td></tr>
 <tr><td>401</td><td>The key is missing or invalid</td><td>Check the <code>X-API-Key</code> header</td></tr>
+<tr><td>403</td><td>Sign-up requires an invitation, and the code is missing, wrong, expired or already used</td><td>Ask the platform administrator for one</td></tr>
 <tr><td>404</td><td>The dataset, graph or estimate does not exist or belongs to another company</td><td>Check the <code>id</code></td></tr>
 <tr><td>409</td><td>The email is already registered, a storage limit was reached, a dataset's file is no longer on the server, or the graph you want to delete is in use</td><td>Use the existing key, delete what you no longer use, or upload the file again with <code>PUT</code></td></tr>
 <tr><td>413</td><td>The file or request is too large</td><td>Reduce or split it</td></tr>
@@ -1209,7 +1221,7 @@ BODY_EN = """
 </ul>
 <h3>Account</h3>
 <ul>
-<li>Sign-up does not verify the email, and the 409 error reveals whether an email is already registered. The email is case-insensitive: it is stored in lowercase.</li>
+<li>Sign-up does not verify the email. The 409 error reveals whether an email is already registered; with sign-up by invitation, only to someone holding a valid code. The email is case-insensitive: it is stored in lowercase.</li>
 <li>The model history keeps the last 20 versions per company, and dataset storage is limited to 50 files and 500 MB per company.</li>
 </ul>
 <h3>Causal graphs and effects</h3>
@@ -1231,6 +1243,7 @@ uvicorn app.main:app</code></pre>
 <ul>
 <li><strong>Existing database:</strong> back it up and run <code>python migrar.py</code> before starting the new version; the Docker image does this by itself. Keys already issued keep working, but that migration cannot be reverted. If two companies share an email (case-insensitive), the migration stops without changes and lists the duplicates.</li>
 <li><strong>Production:</strong> with <code>ENV=production</code>, which the Docker image already sets, the API does not start without PostgreSQL or a writable <code>storage/</code> folder. <code>/health</code> returns 503 if the database does not answer.</li>
+<li><strong>Company sign-up:</strong> in production it is by invitation. Create a code for each company with <code>python invitar.py "Name"</code>; it is shown only once and expires after 30 days (<code>--dias</code> changes that). <code>--listar</code> lists the invitations and <code>--anular ID</code> deletes an unused one. In development sign-up is open; <code>OPEN_REGISTRATION</code> (<code>true</code> or <code>false</code>) changes it in either case.</li>
 <li><strong>Behind a proxy or PaaS:</strong> set <code>CLIENT_IP_HEADER</code> or <code>TRUSTED_PROXY_HOPS</code> (see <code>.env.example</code>). Otherwise, all clients share the per-IP limits.</li>
 <li><strong>Files:</strong> datasets and models are stored in <code>storage/</code>. On a PaaS, mount a persistent volume there or they will be lost on redeploy.</li>
 <li><strong>Quotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> and <code>MAX_MODEL_VERSIONS</code> change the per-company limits.</li>
