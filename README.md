@@ -71,6 +71,20 @@ Los datos nunca se guardan (`storage.py`). Si un cambio en `estimation.py` alter
 que subir `METHOD_VERSION`. DynamicPricing y LeadMatch no usan este módulo: DynamicPricing ajusta por el
 `context` que trae cada evento, y `/causal/dag/identify` ayuda a elegir qué incluir ahí.
 
+### Experimentos de precio (`app/cases/experiments/`)
+
+El historial de ventas puede esconder una causa que nadie midió; repartir los precios al azar no.
+
+- `POST /api/v1/experiments/plan` — con ventas pasadas, calcula cuántas unidades (tiendas, zonas o
+  días) hacen falta y reparte al azar el precio actual y el de prueba, por mitades en cada estrato.
+- `POST /api/v1/experiments/analyze` — recibe ese mismo pedido y las ventas de cada unidad, y dice
+  cuánto cambiaron las ventas y la ganancia, con intervalo.
+
+No guarda nada: el reparto depende solo del pedido y su semilla. **Cambiar `assign` en `planner.py`
+(o la versión de numpy, si cambia su generador) rompe los experimentos en curso**; un test lo
+detecta. El ajuste y el intervalo de `app/cases/poisson.py` los comparte con DynamicPricing, que
+devuelve el margen de error de la elasticidad en `elasticity_ci_95`.
+
 ## Multi-tenant: empresas y datasets
 
 1. La empresa se registra: `POST /api/v1/companies` → recibe un `api_key`, que **se
@@ -173,6 +187,8 @@ app/
   api/v1/        # router raíz + endpoints de companies y datasets
   cases/
     dynamic_pricing/   # schemas.py, elasticity.py, optimizer.py, service.py, router.py
+    poisson.py         # regresión e intervalo que comparten dynamic_pricing y experiments
+    experiments/       # schemas.py, planner.py, analysis.py, router.py
     smart_route/       # schemas.py, solver.py, service.py, router.py
     causal/            # schemas.py, graph.py, service.py, estimation.py, effects.py, storage.py, router.py
     lead_match/         # schemas.py, scoring.py, train.py, matching.py, service.py, router.py
@@ -381,6 +397,7 @@ aparte e indicar la URL de la API en el campo correspondiente.
 | Archivo subido | 25 MB (`MAX_UPLOAD_BYTES`) | 413 |
 | Cuerpo JSON | 10 MB (`MAX_JSON_BODY_BYTES`) | 413 |
 | DynamicPricing | 500 SKU; 5.000 eventos de compra por SKU; 10 variables de contexto | 422 |
+| Experimentos de precio | 20 a 5.000 unidades; 50 estratos; 14 ventas pasadas como mínimo | 422 |
 | SmartRoute | 100 paradas y 100 vehículos | 422 |
 | Grafos causales | 50 variables y 500 flechas; 200 versiones guardadas por empresa | 422; 409 |
 | Estimar un efecto | 50 observaciones por grupo a 50.000 en total; 10 pedidos por minuto; 500 guardadas por empresa | 422; 429; 409 |

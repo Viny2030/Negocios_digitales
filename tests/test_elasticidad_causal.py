@@ -199,3 +199,42 @@ def test_un_pedido_sin_contexto_sigue_siendo_valido(client, headers):
     resp = _price(client, headers, [(140, 30), (150, 22), (160, 15), (170, 9)])
     assert resp.status_code == 200
     assert resp.json()["results"][0]["elasticity"] == pytest.approx(-5.85, abs=0.05)
+
+
+# ---------------------------------------- margen de error de la elasticidad
+
+
+@pytest.mark.parametrize(("mean", "n", "extra"), [(60, 60, 0.0), (60, 60, 0.4), (1, 120, 0.0)])
+def test_el_intervalo_de_la_elasticidad_contiene_la_real(mean, n, extra):
+    inside = []
+    for seed in range(300):
+        rng = np.random.default_rng(seed)
+        log_price = math.log(200) + 0.12 * rng.normal(size=n)
+        means = mean * np.exp(-2.5 * (log_price - math.log(200)))
+        if extra:
+            means = means * rng.gamma(1 / extra, extra, size=n)
+        fit = fit_elasticity(list(zip(np.exp(log_price).tolist(), rng.poisson(means).tolist(), strict=True)))
+        if not fit.is_default:
+            inside.append(fit.ci_95[0] <= -2.5 <= fit.ci_95[1])
+    assert len(inside) > 290 and np.mean(inside) >= 0.92
+
+
+def test_pocos_datos_no_dan_un_intervalo_angosto():
+    """Sin ventas por encima de cierto precio el ajuste es casi perfecto, con solo 4 eventos."""
+    low, high = fit_elasticity([(100, 8), (100, 7), (110, 0), (120, 0)]).ci_95
+    assert high - low > 20
+
+
+def test_la_respuesta_de_precios_trae_el_margen_y_avisa_si_es_debil(client, headers):
+    def price(events):
+        sku = {"sku_id": "s", "base_cost": 100, "current_price": 150, "stock": 1000}
+        sku["purchase_events"] = [{"price": p, "quantity_sold": q} for p, q in events]
+        resp = client.post("/api/v1/dynamic-pricing/price", headers=headers, json={"skus": [sku]})
+        return resp.json()["results"][0]
+
+    solid = price([(p, round(400 * (p / 150) ** -2)) for p in range(120, 180, 5)])
+    assert solid["elasticity_ci_95"][0] < solid["elasticity"] < solid["elasticity_ci_95"][1] < 0
+    weak = price([(140, 9), (150, 3), (160, 7), (150, 8)])
+    assert any("estimacion_debil" in c for c in weak["constraints_applied"])
+    assert not any("estimacion_debil" in c for c in solid["constraints_applied"])
+    assert price([])["elasticity_ci_95"] is None

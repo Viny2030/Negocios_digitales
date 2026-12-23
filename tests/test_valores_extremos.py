@@ -140,6 +140,7 @@ def test_el_limite_de_altas_es_por_cliente_y_no_por_proxy(client, monkeypatch):
         ),
         ("smart-route/plan-routes", {"stops": [{"stop_id": "\ud800"}]}),
         ("lead-match/match", {"leads": [{"lead_id": "\ud800"}]}),
+        ("experiments/plan", {"units": [{"unit_id": "\ud800"}]}),
         ("causal/effects", {"data": {"z": ["\ud800"], "t": [1]}}),
         ("causal/dag/validate", {"nodes": [{"name": "a", "\ud800": 1}, {"observed": True, "\ud800": 1}]}),
     ],
