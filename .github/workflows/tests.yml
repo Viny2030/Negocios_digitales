@@ -91,3 +91,8 @@ jobs:
               assert up.status_code < 300, up.text
               assert len(c.get("/api/v1/datasets/lead_match", headers=h).json()) == 1
           PY
+      # Al final a proposito: estos tests vacian la base.
+      - name: migrar.py contra PostgreSQL
+        run: python -m pytest tests/test_arranque.py -m postgres -q
+        env:
+          PRUEBAS_POSTGRES_URL: postgresql+psycopg2://prescriptive:prescriptive@localhost:5432/prescriptive_ci

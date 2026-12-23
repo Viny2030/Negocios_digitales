@@ -3,11 +3,12 @@ Punto de entrada de la aplicación FastAPI.
 Ejecutar en desarrollo con:  uvicorn app.main:app --reload
 """
 
+import logging
 import math
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,15 +16,19 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 import logging_config  # noqa: F401  (configura logging por su efecto secundario, ver el módulo)
 from app.api.v1.router import api_router
 from app.middleware import BodySizeLimitMiddleware
-from config import get_settings
-from database import init_db
+from config import get_settings, verificar_produccion
+from database import get_db, init_db
 from rate_limit import GlobalRateLimitMiddleware, limiter
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 _DASHBOARD_FILE = Path(__file__).resolve().parents[1] / "dashboard.html"
@@ -31,6 +36,12 @@ _DASHBOARD_FILE = Path(__file__).resolve().parents[1] / "dashboard.html"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    verificar_produccion(settings)
+    if settings.es_produccion and not settings.CLIENT_IP_HEADER and not settings.TRUSTED_PROXY_HOPS:
+        logger.warning(
+            "Sin CLIENT_IP_HEADER ni TRUSTED_PROXY_HOPS: si hay un proxy delante, todos los clientes "
+            "comparten los límites por IP (en Railway: CLIENT_IP_HEADER=X-Real-IP)."
+        )
     init_db()
     yield
 
@@ -157,8 +168,15 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 
 @app.get("/health", tags=["health"])
-def health():
-    return {"status": "ok", "project": settings.PROJECT_NAME}
+def health(db: Session = Depends(get_db)):
+    """Responde 503 si la base no contesta: sin base, ningún endpoint de negocio funciona, y un
+    200 hacía que el despliegue se diera por bueno igual."""
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        logger.exception("La base de datos no responde")
+        return JSONResponse(status_code=503, content={"status": "unavailable", "database": "error"})
+    return {"status": "ok", "database": "ok", "project": settings.PROJECT_NAME}
 
 
 @app.get("/", include_in_schema=False)

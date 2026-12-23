@@ -16,5 +16,7 @@ numpy==1.26.*
 scikit-learn==1.5.*
 scipy==1.13.*
 joblib==1.4.*
+# Grafos causales (app/cases/causal/): separación y conjuntos mínimos de ajuste.
+networkx==3.6.*
 email-validator==2.3.*
 slowapi==0.1.10

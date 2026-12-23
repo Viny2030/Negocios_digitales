@@ -25,7 +25,8 @@ def _round_price_respecting_margin(price: float, margin_floor: float) -> float:
 
 def _price_sku(sku: SkuPricingRequest, objective) -> SkuPricingResult:
     events = [(e.price, e.quantity_sold) for e in sku.purchase_events]
-    elasticity = fit_elasticity(events)
+    contexts = [e.context for e in sku.purchase_events]
+    elasticity = fit_elasticity(events, contexts if all(contexts) else None, sku.current_context)
 
     optimization = optimize_price(
         elasticity=elasticity,
@@ -43,6 +44,18 @@ def _price_sku(sku: SkuPricingRequest, objective) -> SkuPricingResult:
     quantity = optimization.expected_quantity
     unit_profit = price - sku.base_cost
 
+    constraints = optimization.constraints_applied
+    if not elasticity.is_default and not elasticity.adjusted_for:
+        constraints.append(
+            "sin_contexto: la elasticidad no está ajustada por temporada, promociones ni otras causas -- si "
+            "alguna movió a la vez el precio y las ventas, la recomendación está sesgada"
+        )
+    if elasticity.unknown_context:
+        constraints.append(
+            "contexto_nuevo: current_context trae una categoría sin historial -- la demanda esperada es el "
+            "promedio de los contextos observados"
+        )
+
     return SkuPricingResult(
         sku_id=sku.sku_id,
         recommended_price=price,
@@ -51,8 +64,9 @@ def _price_sku(sku: SkuPricingRequest, objective) -> SkuPricingResult:
         expected_margin_on_cost_pct=round(unit_profit / sku.base_cost, 4),
         expected_profit=None if quantity is None else round(unit_profit * quantity, 4),
         elasticity=None if elasticity.is_default else round(elasticity.slope, 4),
+        adjusted_for=list(elasticity.adjusted_for),
         used_default_elasticity=elasticity.is_default,
-        constraints_applied=optimization.constraints_applied,
+        constraints_applied=constraints,
     )
 
 

@@ -21,6 +21,7 @@ para que el conteo sea común a todos los procesos.
 """
 
 import hashlib
+import ipaddress
 
 from limits import parse
 from slowapi import Limiter
@@ -35,8 +36,15 @@ settings = get_settings()
 
 
 def client_ip(request: Request) -> str:
-    """IP del cliente. Detrás de proxies se cuenta desde la derecha de X-Forwarded-For
-    (ver TRUSTED_PROXY_HOPS): lo que está a la izquierda lo puede inventar el cliente."""
+    """IP del cliente, según cómo esté configurado el proxy (ver CLIENT_IP_HEADER y
+    TRUSTED_PROXY_HOPS en config.py). Si falta el dato o no es una IP, usa la de la conexión."""
+    if settings.CLIENT_IP_HEADER:
+        value = request.headers.get(settings.CLIENT_IP_HEADER, "").strip()
+        try:
+            return str(ipaddress.ip_address(value))
+        except ValueError:
+            return get_remote_address(request)
+
     hops = settings.TRUSTED_PROXY_HOPS
     if hops > 0:
         forwarded = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
@@ -57,7 +65,7 @@ limiter = Limiter(key_func=rate_limit_key)
 
 # Rutas que no cuentan para las capas 1 y 2. /health la consulta seguido un monitor
 # externo o el balanceador: si contara, gastaría el cupo de su IP y, al llegar al techo,
-# el monitor vería un 429 y daría la API por caída. Es barata (no toca la base). El resto
+# el monitor vería un 429 y daría la API por caída. Es barata (un SELECT 1). El resto
 # de las rutas sin key (manual, docs, panel) siguen limitadas: el techo por IP es lo
 # único que las protege.
 EXEMPT_PATHS = frozenset({"/health"})

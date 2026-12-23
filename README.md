@@ -20,7 +20,7 @@ actualizar ese script, incluida su sección de limitaciones.
 
 | Producto | Endpoint principal | Algoritmo | ¿Entrena algo? |
 |---|---|---|---|
-| **DynamicPricing API** | `POST /api/v1/dynamic-pricing/price` | Regresión log-log (elasticidad precio-demanda) + `scipy.optimize.minimize_scalar` para el precio que maximiza margen o volumen, con margen mínimo y variación diaria máxima como restricciones | No — stateless por request |
+| **DynamicPricing API** | `POST /api/v1/dynamic-pricing/price` | Regresión de Poisson de las ventas sobre el precio y el contexto (elasticidad) + `scipy.optimize.minimize_scalar` para el precio que maximiza margen o volumen, con margen mínimo y variación diaria máxima como restricciones | No — stateless por request |
 | **SmartRoute Fleet** | `POST /api/v1/smart-route/plan-routes` | VRPTW: heurística de ahorros de Clarke-Wright + mejora local 2-opt, con asignación de vehículos por capacidad, reparación de factibilidad de ventanas horarias y reinserción de las paradas descartadas | No — stateless por request |
 | **LeadMatch Engine** | `POST /api/v1/lead-match/match` (+ `POST /api/v1/lead-match/train`) | Regresión logística (`scikit-learn`) para probabilidad de conversión + algoritmo húngaro (`scipy.optimize.linear_sum_assignment`) para la asignación óptima lead-vendedor respetando capacidad | Sí — un clasificador por empresa, entrenado sincrónico (segundos) a partir de un dataset subido |
 
@@ -47,6 +47,23 @@ Además cada uno tiene sus propios módulos de dominio:
 - `lead_match/scoring.py` (wrapper del modelo + heurística de respaldo), `train.py`
   (entrenamiento del pipeline de scikit-learn) y `matching.py` (matching húngaro con
   capacidad y afinidad por especialidad).
+
+### Inferencia causal (`app/cases/causal/`)
+
+No es un cuarto producto: es la base para medir efectos sin confundir causa con coincidencia.
+`graph.py` valida el grafo y busca el conjunto mínimo de ajuste con networkx.
+
+- `POST /api/v1/causal/dag/validate` — revisa que el grafo sea un DAG y lista sus problemas.
+- `POST /api/v1/causal/dag/identify` — dice si el efecto se puede estimar con las variables
+  observadas (criterio de puerta trasera), por cuáles ajustar, y revisa un ajuste propuesto.
+
+- `POST /api/v1/causal/effects` — estima el efecto promedio de un tratamiento 0/1 con AIPW y
+  ajuste cruzado (`estimation.py`), por las variables que indica el grafo. Devuelve también
+  solapamiento, balance, placebo, control negativo opcional y E-value. Si el efecto no es
+  identificable o los grupos no son comparables, responde 422 en vez de un número.
+
+Nada se guarda. DynamicPricing y LeadMatch no usan este módulo: DynamicPricing ajusta por el
+`context` que trae cada evento, y `/causal/dag/identify` ayuda a elegir qué incluir ahí.
 
 ## Multi-tenant: empresas y datasets
 
@@ -141,6 +158,7 @@ SmartRoute) — no hay nada que subir de antemano para poder llamarlos.
 config.py, database.py, security.py   # config, DB (SQLAlchemy), autenticación por API key
 model_registry.py                      # versionado de modelos (usado hoy solo por lead_match)
 rate_limit.py                          # rate limiting por API key (slowapi)
+migrar.py                              # deja la base en la última versión del esquema
 app/
   middleware.py  # tope de tamaño del cuerpo de cada pedido
   models/        # ORM: Company, Dataset
@@ -150,6 +168,7 @@ app/
   cases/
     dynamic_pricing/   # schemas.py, elasticity.py, optimizer.py, service.py, router.py
     smart_route/       # schemas.py, solver.py, service.py, router.py
+    causal/            # schemas.py, graph.py, service.py, estimation.py, effects.py, router.py
     lead_match/         # schemas.py, scoring.py, train.py, matching.py, service.py, router.py
   main.py        # instancia FastAPI, monta todos los routers
 scripts/
@@ -199,10 +218,13 @@ docker compose up --build
 
 ## Migraciones (Alembic)
 
-El primer `uvicorn app.main:app` corre `init_db()` (`Base.metadata.create_all`), que
-alcanza para arrancar en limpio. Pero **no versiona cambios de esquema**: si ya tenés
-una base con datos y modificás un modelo en `app/models/`, `create_all` no va a
-alterar la tabla existente. A partir de ahí, usar Alembic:
+`python migrar.py` deja la base en la última versión del esquema. El contenedor lo corre
+antes de levantar la API y, si una migración falla, la API no arranca. Sirve para una base
+vacía, para una con migraciones pendientes y para una creada por la API antes de usar
+Alembic: en ese caso reconoce la versión por sus tablas y columnas.
+
+En local no hace falta para empezar: con una base vacía, la API crea las tablas y registra
+la versión. Si la base quedó atrasada, la API no la modifica; lo avisa en el log.
 
 ```bash
 # Aplicar todas las migraciones pendientes (incluye la que retira alert_tickets y
@@ -218,18 +240,9 @@ alembic upgrade head
 alembic downgrade -1
 ```
 
-> **Base creada por `uvicorn` antes de usar Alembic:** si `prescriptive.db` (o el
-> Postgres) ya tiene las tablas porque las creó `init_db()`, `alembic upgrade head`
-> falla con "table already exists" -- esa base no tiene la tabla `alembic_version`.
-> Marcala una sola vez con la revisión que corresponde a su esquema y desde ahí usá
-> `upgrade` normalmente. Si `companies` todavía tiene la columna `api_key`, es
-> `alembic stamp 8324e3a86121` seguido de `alembic upgrade head`; si ya tiene
-> `api_key_hash`, es `alembic stamp head`.
-
-> **Antes de desplegar esta versión sobre una base existente:** corré `alembic upgrade
-> head`. `init_db()` no altera tablas, y sin la migración la autenticación falla. Las
-> keys ya emitidas siguen funcionando. Esta migración no tiene vuelta atrás, porque una
-> key no se puede recuperar a partir de su hash: hacé un backup antes.
+> **Antes de desplegar sobre una base existente, hacé un backup.** La migración que pasa
+> las keys a su hash no tiene vuelta atrás, porque una key no se puede recuperar a partir
+> de su hash. Las keys ya emitidas siguen funcionando.
 
 `alembic/env.py` ya está cableado a `settings.DATABASE_URL` (mismo `.env` que usa la
 API), así que no hace falta tocar `alembic.ini` para apuntar a otra base.
@@ -361,13 +374,40 @@ aparte e indicar la URL de la API en el campo correspondiente.
 | Rotaciones de key por IP | 10 por hora | 429 |
 | Archivo subido | 25 MB (`MAX_UPLOAD_BYTES`) | 413 |
 | Cuerpo JSON | 10 MB (`MAX_JSON_BODY_BYTES`) | 413 |
-| DynamicPricing | 500 SKU; 5.000 eventos de compra por SKU | 422 |
+| DynamicPricing | 500 SKU; 5.000 eventos de compra por SKU; 10 variables de contexto | 422 |
 | SmartRoute | 100 paradas y 100 vehículos | 422 |
+| Grafos causales | 50 variables y 500 flechas | 422 |
+| Estimar un efecto | 50 observaciones por grupo a 50.000 en total; 10 pedidos por minuto | 422; 429 |
 | LeadMatch | 1.000 leads, 200 vendedores, 2.000.000 de combinaciones lead x cupo | 422 |
 
-**Detrás de un proxy o PaaS hay que configurar `TRUSTED_PROXY_HOPS`** (ver
-`.env.example`). Con el valor por defecto (0), todos los clientes parecen venir de la IP
-del proxy y comparten los límites por IP.
+También dan 422 los números fuera de rango: más de 1.000.000.000 de unidades (stock o
+ventas), ventanas horarias de más de 10.000.000 de minutos, o un `dataset_id` imposible.
+
+## Configuración de producción
+
+Con `ENV=production` (la imagen de Docker ya lo define), la API y `migrar.py` **no arrancan**
+si la configuración haría perder datos. El error dice qué falta:
+
+- `DATABASE_URL` apunta a SQLite en vez de a PostgreSQL.
+- No se puede escribir en `DATASETS_DIR` o `MODELS_DIR`.
+- En Railway, el servicio no tiene un volumen, o esas carpetas quedan fuera de él.
+
+`GET /health` consulta la base y responde 503 si no contesta.
+
+Para Railway, según su documentación de noviembre de 2026 (**todavía no se probó ahí**):
+
+| Qué | Valor |
+|---|---|
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| Volumen | Montado en `/app/storage`. Solo admite una instancia |
+| `RAILWAY_RUN_UID` | `0`: el volumen se monta como root y la imagen usa otro usuario |
+| `CLIENT_IP_HEADER` | `X-Real-IP` |
+| Healthcheck | `/health` |
+
+**Detrás de cualquier proxy hay que configurar `CLIENT_IP_HEADER` o `TRUSTED_PROXY_HOPS`**
+(ver `.env.example`). Si no, todos los clientes parecen tener la IP del proxy y comparten
+los límites por IP, incluido el de 10 altas por hora. Al desplegar, comprobá que mandar
+`X-Real-IP` a mano no cambie la IP que ve la API: la documentación no aclara si Railway lo pisa.
 
 ## Qué falta para producción
 

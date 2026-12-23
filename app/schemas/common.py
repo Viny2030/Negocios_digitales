@@ -6,10 +6,22 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models.dataset import CaseType, DatasetStatus
 
+# Máximo de una columna INTEGER de PostgreSQL. Un id mayor no puede existir, y consultarlo
+# hacía fallar al driver (500) en vez de responder que no se encontró.
+ID_MAXIMO = 2**31 - 1
+
 
 class CompanyCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     contact_email: EmailStr
+
+    @field_validator("name")
+    @classmethod
+    def _sin_caracter_nulo(cls, v: str) -> str:
+        # PostgreSQL no admite el carácter nulo en texto; SQLite sí, así que en local no fallaba.
+        if "\x00" in v:
+            raise ValueError("name no puede contener el carácter nulo")
+        return v
 
     @field_validator("contact_email")
     @classmethod

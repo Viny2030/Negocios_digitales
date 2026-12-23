@@ -13,6 +13,8 @@ Dos componentes algorítmicos separados, cada uno con su propio módulo:
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.common import ID_MAXIMO
+
 # Infinity y NaN se rechazan con 422: con un modelo entrenado, sklearn falla ante un
 # infinito y el pedido terminaba en 500 (ver el mismo criterio en dynamic_pricing/schemas.py).
 _SOLO_NUMEROS_FINITOS = ConfigDict(allow_inf_nan=False)
@@ -119,7 +121,7 @@ class MatchResponse(BaseModel):
 
 
 class TrainRequest(BaseModel):
-    dataset_id: int
+    dataset_id: int = Field(..., ge=1, le=ID_MAXIMO)
 
 
 class TrainResponse(BaseModel):

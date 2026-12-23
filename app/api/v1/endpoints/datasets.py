@@ -13,16 +13,18 @@ scripts/seed_dataset.py (carga directa sin pasar por HTTP, para desarrollo/tests
 """
 
 import logging
+import math
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Path, Request, UploadFile
 from sqlalchemy.orm import Session
 
 from app.models.company import Company
 from app.models.dataset import CaseType, Dataset
-from app.schemas.common import DatasetOut
+from app.schemas.common import ID_MAXIMO, DatasetOut
 from app.services.dataset_ingestion import (
     CSV_PARSE_ERRORS,
     DatasetFileMissingError,
@@ -43,6 +45,8 @@ router = APIRouter(prefix="/datasets", tags=["datasets"])
 logger = logging.getLogger(__name__)
 
 ALLOWED_EXTENSIONS = (".csv", ".tsv", ".txt")
+
+DatasetId = Annotated[int, Path(ge=1, le=ID_MAXIMO)]
 
 
 def _check_extension(file: UploadFile) -> None:
@@ -114,7 +118,7 @@ def upload_dataset(
 @limiter.limit("10/minute")
 def replace_dataset_endpoint(
     case: CaseType,
-    dataset_id: int,
+    dataset_id: DatasetId,
     request: Request,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -137,7 +141,7 @@ def replace_dataset_endpoint(
 @router.post("/{case}/{dataset_id}/activate", response_model=DatasetOut)
 def activate_dataset_endpoint(
     case: CaseType,
-    dataset_id: int,
+    dataset_id: DatasetId,
     db: Session = Depends(get_db),
     company: Company = Depends(get_current_company),
 ):
@@ -153,7 +157,7 @@ def activate_dataset_endpoint(
 @router.delete("/{case}/{dataset_id}", status_code=204)
 def delete_dataset(
     case: CaseType,
-    dataset_id: int,
+    dataset_id: DatasetId,
     db: Session = Depends(get_db),
     company: Company = Depends(get_current_company),
 ):
@@ -185,7 +189,7 @@ def list_datasets(
 @router.get("/{case}/{dataset_id}/preview")
 def preview_dataset(
     case: CaseType,
-    dataset_id: int,
+    dataset_id: DatasetId,
     db: Session = Depends(get_db),
     company: Company = Depends(get_current_company),
 ):
@@ -197,4 +201,10 @@ def preview_dataset(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     df = read_dataset_csv(dataset.file_path, nrows=20)
-    return {"columns": list(df.columns), "rows": df.fillna("").to_dict(orient="records")}
+    rows = df.fillna("").to_dict(orient="records")
+    # Un "inf" en el CSV se lee como infinito, que el JSON no admite (500): se muestra como texto.
+    for row in rows:
+        for column, value in row.items():
+            if isinstance(value, float) and not math.isfinite(value):
+                row[column] = str(value)
+    return {"columns": list(df.columns), "rows": rows}

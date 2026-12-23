@@ -20,7 +20,7 @@ from hypothesis import HealthCheck, given, reject, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from app.cases.dynamic_pricing.schemas import PRECIO_MAXIMO, PRECIO_MINIMO, PricingRequest
+from app.cases.dynamic_pricing.schemas import PRECIO_MAXIMO, PRECIO_MINIMO, UNIDADES_MAXIMAS, PricingRequest
 from app.cases.dynamic_pricing.service import price_skus
 from app.cases.lead_match.matching import match_leads
 from app.cases.lead_match.schemas import MAX_COMPANY_SIZE, MAX_TIME_ON_SITE_MINUTES, MatchRequest
@@ -41,7 +41,7 @@ AJUSTES = settings(
 # solo pide > 0 o >= 0, así que la API los acepta y el motor tiene que soportarlos.
 positivos = st.floats(min_value=0, exclude_min=True, allow_nan=False, allow_infinity=False)
 no_negativos = st.floats(min_value=0, allow_nan=False, allow_infinity=False)
-enteros_no_negativos = st.integers(min_value=0, max_value=2**63 - 1)
+enteros_no_negativos = st.integers(min_value=0, max_value=UNIDADES_MAXIMAS)
 ids = st.text(alphabet="abcdefghij0123456789", min_size=1, max_size=6)
 
 
@@ -61,19 +61,24 @@ def _todos_finitos(valores) -> bool:
 # Todo el rango de precios que acepta el esquema, extremos incluidos.
 precios = st.floats(min_value=PRECIO_MINIMO, max_value=PRECIO_MAXIMO)
 
+contexto = st.fixed_dictionaries(
+    {"temporada": st.sampled_from(["alta", "baja"]), "indice": st.floats(min_value=-1e12, max_value=1e12)}
+)
+
 sku = st.fixed_dictionaries(
     {
         "base_cost": precios,
         "current_price": precios,
         "stock": enteros_no_negativos,
         "purchase_events": st.lists(
-            st.fixed_dictionaries({"price": precios, "quantity_sold": enteros_no_negativos}), max_size=12
+            st.fixed_dictionaries({"price": precios, "quantity_sold": enteros_no_negativos, "context": contexto}),
+            max_size=30,
         ),
         "min_margin_pct": st.floats(min_value=0, max_value=0.99),
         "max_daily_variation_pct": st.floats(min_value=0.001, max_value=1),
         "max_competitor_premium_pct": st.floats(min_value=0, max_value=5),
     },
-    optional={"competitor_price": precios},
+    optional={"competitor_price": precios, "current_context": contexto},
 )
 
 

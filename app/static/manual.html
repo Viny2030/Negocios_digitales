@@ -90,6 +90,8 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <li><a href="#pricing">DynamicPricing</a></li>
 <li><a href="#route">SmartRoute</a></li>
 <li><a href="#lead">LeadMatch</a></li>
+<li><a href="#causal">Grafos causales</a></li>
+<li><a href="#efectos">Estimar un efecto</a></li>
 <li><a href="#datasets">Administrar datasets</a></li>
 <li><a href="#limites">Límites y errores</a></li>
 <li><a href="#limitaciones">Limitaciones actuales</a></li>
@@ -125,7 +127,7 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 
 <section id="funcionamiento"><h2>3. Cómo funciona</h2>
 <p>Todo pedido pasa primero por cuatro controles, en este orden. Después sigue por una de las cinco líneas, según la ruta que se llamó.</p>
-<div class="graph"><svg viewBox="0 0 1020 620" role="img" aria-label="Grafo de funcionamiento: recorrido de un pedido por los controles y los tres productos"><defs><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0 L10 5 L0 10 z"/></marker></defs><path class="edge" d="M200 59 L230 59" marker-end="url(#af)"/><path class="edge" d="M400 59 L430 59" marker-end="url(#af)"/><path class="edge" d="M600 59 L630 59" marker-end="url(#af)"/><path class="edge" d="M800 59 L830 59" marker-end="url(#af)"/><path class="edge" d="M915 88 L915 114 L22 114 L22 169 L50 169" marker-end="url(#af)"/><path class="edge" d="M915 88 L915 114 L22 114 L22 269 L50 269" marker-end="url(#af)"/><path class="edge" d="M915 88 L915 114 L22 114 L22 369 L50 369" marker-end="url(#af)"/><path class="edge" d="M915 88 L915 114 L22 114 L22 469 L50 469" marker-end="url(#af)"/><path class="edge" d="M915 88 L915 114 L22 114 L22 569 L50 569" marker-end="url(#af)"/><path class="edge" d="M250 169 L290 169" marker-end="url(#af)"/><path class="edge" d="M490 169 L530 169" marker-end="url(#af)"/><path class="edge" d="M730 169 L770 169" marker-end="url(#af)"/><path class="edge" d="M250 269 L290 269" marker-end="url(#af)"/><path class="edge" d="M490 269 L530 269" marker-end="url(#af)"/><path class="edge" d="M730 269 L770 269" marker-end="url(#af)"/><path class="edge" d="M250 369 L290 369" marker-end="url(#af)"/><path class="edge" d="M490 369 L530 369" marker-end="url(#af)"/><path class="edge" d="M250 469 L290 469" marker-end="url(#af)"/><path class="edge" d="M490 469 L530 469" marker-end="url(#af)"/><path class="edge" d="M250 569 L290 569" marker-end="url(#af)"/><path class="edge" d="M490 569 L530 569" marker-end="url(#af)"/><path class="edge" d="M730 569 L770 569" marker-end="url(#af)"/><path class="edge" d="M570 398 L450 440" marker-end="url(#af)"/><path class="edge" d="M570 498 L450 540" marker-end="url(#af)"/><g class="node input" data-node="client"><rect x="30" y="30" width="170" height="58" rx="8"/><text class="title" x="115" y="56.5">Sistema del cliente</text><text class="sub" x="115" y="74.5">envía el pedido</text></g><g class="node control" data-node="ip"><rect x="230" y="30" width="170" height="58" rx="8"/><text class="title" x="315" y="56.5">Techo por IP</text><text class="sub" x="315" y="74.5">600 por minuto</text></g><g class="node control" data-node="size"><rect x="430" y="30" width="170" height="58" rx="8"/><text class="title" x="515" y="56.5">Tope de tamaño</text><text class="sub" x="515" y="74.5">25 MB archivo, 10 MB JSON</text></g><g class="node control" data-node="company_limit"><rect x="630" y="30" width="170" height="58" rx="8"/><text class="title" x="715" y="56.5">Límite por empresa</text><text class="sub" x="715" y="74.5">120 por minuto</text></g><g class="node control" data-node="auth"><rect x="830" y="30" width="170" height="58" rx="8"/><text class="title" x="915" y="56.5">Autenticación</text><text class="sub" x="915" y="74.5">header X-API-Key</text></g><g class="node endpoint" data-node="pricing_ep"><rect x="50" y="140" width="200" height="58" rx="8"/><text class="title" x="150" y="166.5">DynamicPricing</text><text class="sub" x="150" y="184.5">/dynamic-pricing/price</text></g><g class="node process" data-node="elasticity"><rect x="290" y="140" width="200" height="58" rx="8"/><text class="title" x="390" y="166.5">Elasticidad</text><text class="sub" x="390" y="184.5">regresión log-log</text></g><g class="node process" data-node="optimizer"><rect x="530" y="140" width="200" height="58" rx="8"/><text class="title" x="630" y="166.5">Optimizador de precio</text><text class="sub" x="630" y="184.5">margen y variación diaria</text></g><g class="node output" data-node="price"><rect x="770" y="140" width="200" height="58" rx="8"/><text class="title" x="870" y="166.5">Precio recomendado</text><text class="sub" x="870" y="184.5">por SKU</text></g><g class="node endpoint" data-node="route_ep"><rect x="50" y="240" width="200" height="58" rx="8"/><text class="title" x="150" y="266.5">SmartRoute</text><text class="sub" x="150" y="284.5">/smart-route/plan-routes</text></g><g class="node process" data-node="savings"><rect x="290" y="240" width="200" height="58" rx="8"/><text class="title" x="390" y="266.5">Armado de rutas</text><text class="sub" x="390" y="284.5">ahorros de Clarke-Wright</text></g><g class="node process" data-node="feasible"><rect x="530" y="240" width="200" height="58" rx="8"/><text class="title" x="630" y="266.5">Vehículos y horarios</text><text class="sub" x="630" y="284.5">2-opt y ventanas horarias</text></g><g class="node output" data-node="routes"><rect x="770" y="240" width="200" height="58" rx="8"/><text class="title" x="870" y="266.5">Rutas</text><text class="sub" x="870" y="284.5">y paradas sin asignar</text></g><g class="node endpoint" data-node="upload_ep"><rect x="50" y="340" width="200" height="58" rx="8"/><text class="title" x="150" y="366.5">Carga de datos</text><text class="sub" x="150" y="384.5">/datasets/lead_match</text></g><g class="node process" data-node="ingest"><rect x="290" y="340" width="200" height="58" rx="8"/><text class="title" x="390" y="366.5">Ingesta</text><text class="sub" x="390" y="384.5">valida y deduplica</text></g><g class="node store" data-node="csv"><rect x="530" y="340" width="200" height="58" rx="8"/><text class="title" x="630" y="366.5">Archivo CSV</text><text class="sub" x="630" y="384.5">y registro del dataset</text></g><g class="node endpoint" data-node="train_ep"><rect x="50" y="440" width="200" height="58" rx="8"/><text class="title" x="150" y="466.5">Entrenamiento</text><text class="sub" x="150" y="484.5">/lead-match/train</text></g><g class="node process" data-node="training"><rect x="290" y="440" width="200" height="58" rx="8"/><text class="title" x="390" y="466.5">Regresión logística</text><text class="sub" x="390" y="484.5">una por empresa</text></g><g class="node store" data-node="registry"><rect x="530" y="440" width="200" height="58" rx="8"/><text class="title" x="630" y="466.5">Registro de modelos</text><text class="sub" x="630" y="484.5">versiones y vigente</text></g><g class="node endpoint" data-node="match_ep"><rect x="50" y="540" width="200" height="58" rx="8"/><text class="title" x="150" y="566.5">LeadMatch</text><text class="sub" x="150" y="584.5">/lead-match/match</text></g><g class="node process" data-node="scoring"><rect x="290" y="540" width="200" height="58" rx="8"/><text class="title" x="390" y="566.5">Scoring</text><text class="sub" x="390" y="584.5">modelo o heurística</text></g><g class="node process" data-node="hungarian"><rect x="530" y="540" width="200" height="58" rx="8"/><text class="title" x="630" y="566.5">Asignación</text><text class="sub" x="630" y="584.5">algoritmo húngaro</text></g><g class="node output" data-node="assignments"><rect x="770" y="540" width="200" height="58" rx="8"/><text class="title" x="870" y="566.5">Asignaciones</text><text class="sub" x="870" y="584.5">lead a vendedor</text></g><text class="edge-label" x="575" y="428">lee</text><text class="edge-label" x="615" y="528">modelo vigente</text></svg></div><ul class="legend"><li><span class="swatch input"></span>Entrada</li><li><span class="swatch control"></span>Control</li><li><span class="swatch endpoint"></span>Ruta de la API</li><li><span class="swatch process"></span>Proceso</li><li><span class="swatch store"></span>Dato guardado</li><li><span class="swatch output"></span>Respuesta</li></ul>
+<div class="graph"><svg viewBox="0 0 1020 620" role="img" aria-label="Grafo de funcionamiento: recorrido de un pedido por los controles y los tres productos"><defs><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0 L10 5 L0 10 z"/></marker></defs><path class="edge" d="M200 59 L230 59" marker-end="url(#af)"/><path class="edge" d="M400 59 L430 59" marker-end="url(#af)"/><path class="edge" d="M600 59 L630 59" marker-end="url(#af)"/><path class="edge" d="M800 59 L830 59" marker-end="url(#af)"/><path class="edge" d="M915 88 L915 114 L22 114 L22 169 L50 169" marker-end="url(#af)"/><path class="edge" d="M915 88 L915 114 L22 114 L22 269 L50 269" marker-end="url(#af)"/><path class="edge" d="M915 88 L915 114 L22 114 L22 369 L50 369" marker-end="url(#af)"/><path class="edge" d="M915 88 L915 114 L22 114 L22 469 L50 469" marker-end="url(#af)"/><path class="edge" d="M915 88 L915 114 L22 114 L22 569 L50 569" marker-end="url(#af)"/><path class="edge" d="M250 169 L290 169" marker-end="url(#af)"/><path class="edge" d="M490 169 L530 169" marker-end="url(#af)"/><path class="edge" d="M730 169 L770 169" marker-end="url(#af)"/><path class="edge" d="M250 269 L290 269" marker-end="url(#af)"/><path class="edge" d="M490 269 L530 269" marker-end="url(#af)"/><path class="edge" d="M730 269 L770 269" marker-end="url(#af)"/><path class="edge" d="M250 369 L290 369" marker-end="url(#af)"/><path class="edge" d="M490 369 L530 369" marker-end="url(#af)"/><path class="edge" d="M250 469 L290 469" marker-end="url(#af)"/><path class="edge" d="M490 469 L530 469" marker-end="url(#af)"/><path class="edge" d="M250 569 L290 569" marker-end="url(#af)"/><path class="edge" d="M490 569 L530 569" marker-end="url(#af)"/><path class="edge" d="M730 569 L770 569" marker-end="url(#af)"/><path class="edge" d="M570 398 L450 440" marker-end="url(#af)"/><path class="edge" d="M570 498 L450 540" marker-end="url(#af)"/><g class="node input" data-node="client"><rect x="30" y="30" width="170" height="58" rx="8"/><text class="title" x="115" y="56.5">Sistema del cliente</text><text class="sub" x="115" y="74.5">envía el pedido</text></g><g class="node control" data-node="ip"><rect x="230" y="30" width="170" height="58" rx="8"/><text class="title" x="315" y="56.5">Techo por IP</text><text class="sub" x="315" y="74.5">600 por minuto</text></g><g class="node control" data-node="size"><rect x="430" y="30" width="170" height="58" rx="8"/><text class="title" x="515" y="56.5">Tope de tamaño</text><text class="sub" x="515" y="74.5">25 MB archivo, 10 MB JSON</text></g><g class="node control" data-node="company_limit"><rect x="630" y="30" width="170" height="58" rx="8"/><text class="title" x="715" y="56.5">Límite por empresa</text><text class="sub" x="715" y="74.5">120 por minuto</text></g><g class="node control" data-node="auth"><rect x="830" y="30" width="170" height="58" rx="8"/><text class="title" x="915" y="56.5">Autenticación</text><text class="sub" x="915" y="74.5">header X-API-Key</text></g><g class="node endpoint" data-node="pricing_ep"><rect x="50" y="140" width="200" height="58" rx="8"/><text class="title" x="150" y="166.5">DynamicPricing</text><text class="sub" x="150" y="184.5">/dynamic-pricing/price</text></g><g class="node process" data-node="elasticity"><rect x="290" y="140" width="200" height="58" rx="8"/><text class="title" x="390" y="166.5">Elasticidad</text><text class="sub" x="390" y="184.5">ajustada por contexto</text></g><g class="node process" data-node="optimizer"><rect x="530" y="140" width="200" height="58" rx="8"/><text class="title" x="630" y="166.5">Optimizador de precio</text><text class="sub" x="630" y="184.5">margen y variación diaria</text></g><g class="node output" data-node="price"><rect x="770" y="140" width="200" height="58" rx="8"/><text class="title" x="870" y="166.5">Precio recomendado</text><text class="sub" x="870" y="184.5">por SKU</text></g><g class="node endpoint" data-node="route_ep"><rect x="50" y="240" width="200" height="58" rx="8"/><text class="title" x="150" y="266.5">SmartRoute</text><text class="sub" x="150" y="284.5">/smart-route/plan-routes</text></g><g class="node process" data-node="savings"><rect x="290" y="240" width="200" height="58" rx="8"/><text class="title" x="390" y="266.5">Armado de rutas</text><text class="sub" x="390" y="284.5">ahorros de Clarke-Wright</text></g><g class="node process" data-node="feasible"><rect x="530" y="240" width="200" height="58" rx="8"/><text class="title" x="630" y="266.5">Vehículos y horarios</text><text class="sub" x="630" y="284.5">2-opt y ventanas horarias</text></g><g class="node output" data-node="routes"><rect x="770" y="240" width="200" height="58" rx="8"/><text class="title" x="870" y="266.5">Rutas</text><text class="sub" x="870" y="284.5">y paradas sin asignar</text></g><g class="node endpoint" data-node="upload_ep"><rect x="50" y="340" width="200" height="58" rx="8"/><text class="title" x="150" y="366.5">Carga de datos</text><text class="sub" x="150" y="384.5">/datasets/lead_match</text></g><g class="node process" data-node="ingest"><rect x="290" y="340" width="200" height="58" rx="8"/><text class="title" x="390" y="366.5">Ingesta</text><text class="sub" x="390" y="384.5">valida y deduplica</text></g><g class="node store" data-node="csv"><rect x="530" y="340" width="200" height="58" rx="8"/><text class="title" x="630" y="366.5">Archivo CSV</text><text class="sub" x="630" y="384.5">y registro del dataset</text></g><g class="node endpoint" data-node="train_ep"><rect x="50" y="440" width="200" height="58" rx="8"/><text class="title" x="150" y="466.5">Entrenamiento</text><text class="sub" x="150" y="484.5">/lead-match/train</text></g><g class="node process" data-node="training"><rect x="290" y="440" width="200" height="58" rx="8"/><text class="title" x="390" y="466.5">Regresión logística</text><text class="sub" x="390" y="484.5">una por empresa</text></g><g class="node store" data-node="registry"><rect x="530" y="440" width="200" height="58" rx="8"/><text class="title" x="630" y="466.5">Registro de modelos</text><text class="sub" x="630" y="484.5">versiones y vigente</text></g><g class="node endpoint" data-node="match_ep"><rect x="50" y="540" width="200" height="58" rx="8"/><text class="title" x="150" y="566.5">LeadMatch</text><text class="sub" x="150" y="584.5">/lead-match/match</text></g><g class="node process" data-node="scoring"><rect x="290" y="540" width="200" height="58" rx="8"/><text class="title" x="390" y="566.5">Scoring</text><text class="sub" x="390" y="584.5">modelo o heurística</text></g><g class="node process" data-node="hungarian"><rect x="530" y="540" width="200" height="58" rx="8"/><text class="title" x="630" y="566.5">Asignación</text><text class="sub" x="630" y="584.5">algoritmo húngaro</text></g><g class="node output" data-node="assignments"><rect x="770" y="540" width="200" height="58" rx="8"/><text class="title" x="870" y="566.5">Asignaciones</text><text class="sub" x="870" y="584.5">lead a vendedor</text></g><text class="edge-label" x="575" y="428">lee</text><text class="edge-label" x="615" y="528">modelo vigente</text></svg></div><ul class="legend"><li><span class="swatch input"></span>Entrada</li><li><span class="swatch control"></span>Control</li><li><span class="swatch endpoint"></span>Ruta de la API</li><li><span class="swatch process"></span>Proceso</li><li><span class="swatch store"></span>Dato guardado</li><li><span class="swatch output"></span>Respuesta</li></ul>
 <h3>Cómo leer el grafo</h3>
 <ul>
 <li><strong>Controles (fila superior):</strong> frenan el abuso antes de gastar recursos y comprueban la clave. Si uno falla, el pedido termina ahí con un error (ver <a href="#limites">Límites y errores</a>).</li>
@@ -165,7 +167,9 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <div class="table"><table>
 <tr><th>Campo</th><th>Significado</th></tr>
 <tr><td><code>base_cost</code>, <code>current_price</code></td><td>Costo unitario y precio actual. Obligatorios.</td></tr>
-<tr><td><code>purchase_events</code></td><td>Ventas anteriores: precio y cantidad. Hacen falta al menos 4 con ventas y 2 precios distintos para estimar la demanda.</td></tr>
+<tr><td><code>purchase_events</code></td><td>Ventas anteriores: precio y cantidad. Incluí también los días sin ventas, con cantidad 0: muestran qué precio es demasiado alto. Hacen falta al menos 4 eventos, 2 con ventas, y 2 precios distintos.</td></tr>
+<tr><td><code>context</code>, en cada evento</td><td>Opcional y muy recomendable: lo que influía a la vez en el precio y en las ventas, como <code>{"temporada_alta": true, "promo": "2x1"}</code>. Sin eso, si subís los precios en temporada alta, parece que subirlos no cuesta ventas. Todos los eventos llevan las mismas variables, y cada una exige 5 eventos más (una por categoría si es texto). No incluyas consecuencias del precio, como las visitas; ante la duda, revisalo con <a href="#causal">Grafos causales</a>.</td></tr>
+<tr><td><code>current_context</code></td><td>Opcional: el contexto para el que pedís el precio. Sin definir, la venta esperada es el promedio de los contextos observados.</td></tr>
 <tr><td><code>stock</code></td><td>Unidades disponibles: no se espera vender más que esto. Debe referirse al mismo período que <code>purchase_events</code>. Obligatorio.</td></tr>
 <tr><td><code>min_margin_pct</code></td><td>Ganancia mínima <strong>sobre el costo</strong>. Por defecto, 0,15.</td></tr>
 <tr><td><code>max_daily_variation_pct</code></td><td>Cuánto puede moverse el precio respecto del actual. Por defecto, 0,05.</td></tr>
@@ -175,7 +179,8 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <h3>Cómo leer la respuesta</h3>
 <ul>
 <li><code>recommended_price</code>: el precio sugerido.</li>
-<li><code>used_default_elasticity</code>: si es <code>true</code>, no hubo datos para estimar la demanda. Se mantiene el precio actual, ajustado solo si rompe una regla, y <code>expected_quantity</code> y <code>expected_profit</code> vienen vacíos. Sin stock también se mantiene el precio.</li>
+<li><code>elasticity</code>: cuánto cambian las ventas, en %, por cada 1% que sube el precio. <code>adjusted_for</code> lista el contexto que se tuvo en cuenta.</li>
+<li><code>used_default_elasticity</code>: si es <code>true</code>, no se pudo estimar la demanda; el motivo está en <code>constraints_applied</code>. Se mantiene el precio actual, ajustado solo si rompe una regla, y <code>expected_quantity</code> y <code>expected_profit</code> vienen vacíos. Sin stock también se mantiene el precio.</li>
 <li><code>expected_margin_on_cost_pct</code>: ganancia sobre el costo; es la que se compara con <code>min_margin_pct</code>.</li>
 <li><code>expected_margin_pct</code>: ganancia <strong>sobre el precio</strong>. Con costo 100 y precio 115, el primero da 15% y este, 13%.</li>
 <li><code>constraints_applied</code>: las reglas aplicadas. Si chocan, gana el margen mínimo, después la variación diaria y por último el competidor, y lo indica acá.</li>
@@ -238,7 +243,61 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <p>Se conservan las últimas 20 versiones. Las más viejas se borran al entrenar, salvo la vigente.</p>
 </section>
 
-<section id="datasets"><h2>8. Administrar datasets</h2>
+<section id="causal"><h2>8. Grafos causales</h2>
+<p>Sirven para saber, antes de medir un efecto, si los datos que tenés alcanzan y por qué variables hay que ajustar. Por ejemplo: si en temporada alta subís el precio y también vendés más, comparar precios y ventas sin tener en cuenta la temporada da un resultado engañoso.</p>
+<p>Vos describís qué variable influye en cuál. En este paso la API no recibe datos ni calcula el efecto: solo revisa el grafo.</p>
+<h3>Revisar el grafo</h3>
+<p><code>POST /api/v1/causal/dag/validate</code> recibe <code>nodes</code> (variables) y <code>edges</code> (flechas de causa a efecto). Informa todos los problemas juntos: ciclos, repeticiones y variables sin declarar. Marcá con <code>"observed": false</code> las que influyen pero no podés medir: declararlas es lo que permite detectar que falta un dato.</p>
+<h3>Saber por qué variables ajustar</h3>
+<pre><code>curl -X POST http://localhost:8000/api/v1/causal/dag/identify \
+  -H "X-API-Key: TU_CLAVE" -H "Content-Type: application/json" \
+  -d '{
+    "dag": {
+      "nodes": [{"name": "temporada"}, {"name": "precio"}, {"name": "visitas"}, {"name": "ventas"}],
+      "edges": [
+        {"source": "temporada", "target": "precio"}, {"source": "temporada", "target": "ventas"},
+        {"source": "precio", "target": "visitas"}, {"source": "visitas", "target": "ventas"}
+      ]
+    },
+    "treatment": "precio", "outcome": "ventas", "proposed_adjustment": ["visitas"]
+  }'</code></pre>
+<p>En este ejemplo hay que ajustar por <code>temporada</code>, y la propuesta de ajustar por <code>visitas</code> se rechaza, porque son parte del efecto del precio.</p>
+<h3>Cómo leer la respuesta</h3>
+<ul>
+<li><code>identifiable_by_backdoor</code>: <code>true</code> si alcanza con ajustar por variables que podés medir. <code>false</code> no descarta otros métodos, como un experimento.</li>
+<li><code>adjustment_set</code>: las variables por las que ajustar. Una lista vacía significa que no hace falta; puede haber otros conjuntos igual de válidos.</li>
+<li><code>open_path</code>: si no se puede, el camino de confusión que queda abierto.</li>
+<li><code>not_adjustable</code>: consecuencias del tratamiento, por las que no conviene ajustar.</li>
+<li><code>proposed_adjustment</code>: si mandaste una propuesta, indica si es válida y qué le falta o le sobra.</li>
+</ul>
+<div class="note"><strong>La respuesta vale lo que valga el grafo.</strong> La API no puede saber si olvidaste una causa: solo trabaja con lo que declarás.</div>
+</section>
+
+<section id="efectos"><h2>9. Estimar un efecto</h2>
+<p><code>POST /api/v1/causal/effects</code> responde cuánto cambia un resultado por una acción que se hizo o no se hizo (por ejemplo, un descuento), descontando lo que se explica por otras causas. Usa el grafo para decidir por qué variables ajustar.</p>
+<p>En <a href="/docs">/docs</a> hay un pedido de ejemplo listo para probar: 240 días simulados en los que un descuento suma 5 ventas. La comparación simple da 8,9, porque en temporada alta hay más descuentos y también más ventas; la estimación ajustada da cerca de 5.</p>
+<h3>Qué mandar</h3>
+<div class="table"><table>
+<tr><th>Campo</th><th>Significado</th></tr>
+<tr><td><code>dag</code>, <code>treatment</code>, <code>outcome</code></td><td>El grafo, la acción y el resultado, igual que en <code>/causal/dag/identify</code>.</td></tr>
+<tr><td><code>data</code></td><td>Una lista por variable, todas del mismo largo. La acción vale 0 o 1. Los textos se toman como categorías.</td></tr>
+<tr><td><code>adjustment_set</code></td><td>Opcional: por qué variables ajustar. Tiene que ser válido según el grafo.</td></tr>
+<tr><td><code>negative_control_outcome</code></td><td>Opcional y muy recomendable: algo que la acción no pudo cambiar, como las ventas del mes anterior. Si aparece un efecto ahí, falta alguna causa.</td></tr>
+</table></div>
+<h3>Cómo leer la respuesta</h3>
+<ul>
+<li><code>ate</code> y <code>ci_95</code>: el efecto promedio y su intervalo de confianza. Si el intervalo incluye el cero, los datos no alcanzan para afirmar que hay efecto.</li>
+<li><code>unadjusted_difference</code>: la comparación simple entre grupos, para ver cuánto cambió el ajuste.</li>
+<li><code>overlap</code>: si los dos grupos son comparables. Si no lo son, la API responde 422 en vez de un número.</li>
+<li><code>balance</code>: qué tan parecidos quedan los grupos después de ajustar. Conviene menos de 0,1.</li>
+<li><code>placebo</code>: el efecto de una acción inventada, que debe dar cero. Controla el cálculo, no las causas omitidas.</li>
+<li><code>e_value</code>: qué tan fuerte tendría que ser una causa omitida para explicar todo el efecto. Cerca de 1, alcanza con una muy débil.</li>
+<li><code>warnings</code>: lo que conviene revisar antes de usar el resultado.</li>
+</ul>
+<div class="note"><strong>Ningún control detecta con certeza una causa que no declaraste.</strong> Para una decisión importante, un experimento con asignación al azar es más confiable.</div>
+</section>
+
+<section id="datasets"><h2>10. Administrar datasets</h2>
 <div class="table"><table>
 <tr><th>Acción</th><th>Ruta</th><th>Detalle</th></tr>
 <tr><td>Subir</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>Un archivo idéntico a otro ya subido no se duplica.</td></tr>
@@ -251,15 +310,17 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <p>Cada empresa puede tener hasta 50 datasets y 500 MB en total. Al llegar al tope, borrá los que ya no uses o reemplazá uno existente.</p>
 </section>
 
-<section id="limites"><h2>9. Límites y errores</h2>
+<section id="limites"><h2>11. Límites y errores</h2>
 <div class="table"><table>
 <tr><th>Límite</th><th>Valor</th></tr>
 <tr><td>Pedidos por empresa</td><td>120 por minuto; <code>/train</code>, 5; subir o reemplazar datasets, 10</td></tr>
 <tr><td>Pedidos por IP</td><td>600 por minuto. <code>/health</code> no cuenta, para que un monitor pueda consultarla seguido</td></tr>
 <tr><td>Altas y cambios de clave por IP</td><td>10 por hora cada uno</td></tr>
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
-<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000</td></tr>
-<tr><td>SmartRoute</td><td>100 paradas y 100 vehículos</td></tr>
+<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; 10 variables de contexto; precios y costos entre 0,0001 y 1.000.000.000; hasta 1.000.000.000 de unidades en stock o ventas</td></tr>
+<tr><td>SmartRoute</td><td>100 paradas y 100 vehículos; horarios de hasta 10.000.000 de minutos</td></tr>
+<tr><td>Grafos causales</td><td>50 variables y 500 flechas</td></tr>
+<tr><td>Estimar un efecto</td><td>De 50 observaciones por grupo a 50.000 en total; 10 del grupo más chico por variable de ajuste; 20 categorías por variable; 10 pedidos por minuto</td></tr>
 <tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo; <code>time_on_site_minutes</code> hasta 10.080 (una semana) y <code>company_size</code> hasta 10.000.000, también en el histórico para entrenar</td></tr>
 </table></div>
 <div class="table"><table>
@@ -274,11 +335,12 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 </table></div>
 </section>
 
-<section id="limitaciones"><h2>10. Limitaciones actuales</h2>
+<section id="limitaciones"><h2>12. Limitaciones actuales</h2>
 <p>Conviene conocerlas antes de usar los resultados en una decisión real.</p>
 <h3>DynamicPricing</h3>
 <ul>
-<li>Estima la demanda solo a partir del precio: no considera temporada, promociones ni cambios del mercado. Con pocos eventos, la estimación es débil.</li>
+<li>Solo tiene en cuenta la temporada, las promociones u otras causas si las mandás en <code>context</code>. <strong>Sin contexto, la recomendación puede quedar muy por encima del mejor precio.</strong></li>
+<li>Supone que el contexto cambia el nivel de ventas, pero no cuánto pesa el precio. Con pocos eventos o ventas muy variables, la estimación es débil, y la respuesta no indica su margen de error.</li>
 <li>El competidor solo funciona como techo: no hace bajar el precio si ya estás por debajo de ese límite.</li>
 </ul>
 <h3>SmartRoute</h3>
@@ -297,17 +359,26 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0 48px; border-top:
 <li>El alta no verifica el email, y el error 409 permite saber si un email ya está registrado. El email no distingue mayúsculas: se guarda en minúsculas.</li>
 <li>El historial de modelos guarda las últimas 20 versiones por empresa, y el espacio para datasets es de 50 archivos y 500 MB por empresa.</li>
 </ul>
+<h3>Grafos causales y efectos</h3>
+<ul>
+<li>Solo se busca el ajuste por puerta trasera, para el efecto total de una acción de sí o no. No sirven todavía para acciones graduales, como distintos niveles de precio.</li>
+<li>Los modelos captan relaciones rectas, curvas simples, quiebres y combinaciones de a dos variables, según el tamaño de la muestra. Una relación muy abrupta o con valores extremos puede sesgar el resultado sin que aparezca un aviso.</li>
+<li>El intervalo supone observaciones independientes. Con muchas filas del mismo cliente o producto, sale más angosto de lo que corresponde.</li>
+<li>No se guardan los grafos, los datos ni los resultados.</li>
+<li>DynamicPricing y LeadMatch no toman estos grafos ni estas estimaciones: el contexto para los precios lo elegís vos.</li>
+</ul>
 </section>
 
-<section id="operacion"><h2>11. Instalación</h2>
+<section id="operacion"><h2>13. Instalación</h2>
 <p>Para quien instala la plataforma. Requiere Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
-alembic upgrade head
+python migrar.py
 uvicorn app.main:app</code></pre>
 <ul>
-<li><strong>Base existente:</strong> hacé un backup y corré <code>alembic upgrade head</code> antes de arrancar la versión nueva. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir. Si dos empresas comparten email (sin distinguir mayúsculas), la migración se detiene sin cambios y lista los repetidos.</li>
-<li><strong>Detrás de un proxy o PaaS:</strong> definí <code>TRUSTED_PROXY_HOPS</code> (ver <code>.env.example</code>). Si no, todos los clientes comparten los límites por IP.</li>
+<li><strong>Base existente:</strong> hacé un backup y corré <code>python migrar.py</code> antes de arrancar la versión nueva; la imagen de Docker lo hace sola. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir. Si dos empresas comparten email (sin distinguir mayúsculas), la migración se detiene sin cambios y lista los repetidos.</li>
+<li><strong>Producción:</strong> con <code>ENV=production</code>, que la imagen de Docker ya trae, la API no arranca sin PostgreSQL o sin una carpeta <code>storage/</code> escribible. <code>/health</code> responde 503 si la base no contesta.</li>
+<li><strong>Detrás de un proxy o PaaS:</strong> definí <code>CLIENT_IP_HEADER</code> o <code>TRUSTED_PROXY_HOPS</code> (ver <code>.env.example</code>). Si no, todos los clientes comparten los límites por IP.</li>
 <li><strong>Archivos:</strong> los datasets y modelos se guardan en <code>storage/</code>. En un PaaS, montá ahí un volumen persistente o se perderán al redesplegar.</li>
 <li><strong>Cuotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> y <code>MAX_MODEL_VERSIONS</code> cambian los topes por empresa.</li>
 <li><strong>Varias instancias:</strong> los contadores de límites están en memoria de cada proceso. Para compartirlos hace falta un almacenamiento común, como Redis.</li>

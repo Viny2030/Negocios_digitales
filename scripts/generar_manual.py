@@ -116,7 +116,7 @@ GRAPH_TEXT = {
             "company_limit": ("Límite por empresa", ["120 por minuto"]),
             "auth": ("Autenticación", ["header X-API-Key"]),
             "pricing_ep": ("DynamicPricing", ["/dynamic-pricing/price"]),
-            "elasticity": ("Elasticidad", ["regresión log-log"]),
+            "elasticity": ("Elasticidad", ["ajustada por contexto"]),
             "optimizer": ("Optimizador de precio", ["margen y variación diaria"]),
             "price": ("Precio recomendado", ["por SKU"]),
             "route_ep": ("SmartRoute", ["/smart-route/plan-routes"]),
@@ -189,7 +189,7 @@ GRAPH_TEXT = {
             "company_limit": ("Per-company limit", ["120 per minute"]),
             "auth": ("Authentication", ["X-API-Key header"]),
             "pricing_ep": ("DynamicPricing", ["/dynamic-pricing/price"]),
-            "elasticity": ("Elasticity", ["log-log regression"]),
+            "elasticity": ("Elasticity", ["adjusted for context"]),
             "optimizer": ("Price optimizer", ["margin and daily variation"]),
             "price": ("Recommended price", ["per SKU"]),
             "route_ep": ("SmartRoute", ["/smart-route/plan-routes"]),
@@ -416,6 +416,8 @@ BODY_ES = """
 <li><a href="#pricing">DynamicPricing</a></li>
 <li><a href="#route">SmartRoute</a></li>
 <li><a href="#lead">LeadMatch</a></li>
+<li><a href="#causal">Grafos causales</a></li>
+<li><a href="#efectos">Estimar un efecto</a></li>
 <li><a href="#datasets">Administrar datasets</a></li>
 <li><a href="#limites">Límites y errores</a></li>
 <li><a href="#limitaciones">Limitaciones actuales</a></li>
@@ -491,7 +493,9 @@ BODY_ES = """
 <div class="table"><table>
 <tr><th>Campo</th><th>Significado</th></tr>
 <tr><td><code>base_cost</code>, <code>current_price</code></td><td>Costo unitario y precio actual. Obligatorios.</td></tr>
-<tr><td><code>purchase_events</code></td><td>Ventas anteriores: precio y cantidad. Hacen falta al menos 4 con ventas y 2 precios distintos para estimar la demanda.</td></tr>
+<tr><td><code>purchase_events</code></td><td>Ventas anteriores: precio y cantidad. Incluí también los días sin ventas, con cantidad 0: muestran qué precio es demasiado alto. Hacen falta al menos 4 eventos, 2 con ventas, y 2 precios distintos.</td></tr>
+<tr><td><code>context</code>, en cada evento</td><td>Opcional y muy recomendable: lo que influía a la vez en el precio y en las ventas, como <code>{"temporada_alta": true, "promo": "2x1"}</code>. Sin eso, si subís los precios en temporada alta, parece que subirlos no cuesta ventas. Todos los eventos llevan las mismas variables, y cada una exige 5 eventos más (una por categoría si es texto). No incluyas consecuencias del precio, como las visitas; ante la duda, revisalo con <a href="#causal">Grafos causales</a>.</td></tr>
+<tr><td><code>current_context</code></td><td>Opcional: el contexto para el que pedís el precio. Sin definir, la venta esperada es el promedio de los contextos observados.</td></tr>
 <tr><td><code>stock</code></td><td>Unidades disponibles: no se espera vender más que esto. Debe referirse al mismo período que <code>purchase_events</code>. Obligatorio.</td></tr>
 <tr><td><code>min_margin_pct</code></td><td>Ganancia mínima <strong>sobre el costo</strong>. Por defecto, 0,15.</td></tr>
 <tr><td><code>max_daily_variation_pct</code></td><td>Cuánto puede moverse el precio respecto del actual. Por defecto, 0,05.</td></tr>
@@ -501,7 +505,8 @@ BODY_ES = """
 <h3>Cómo leer la respuesta</h3>
 <ul>
 <li><code>recommended_price</code>: el precio sugerido.</li>
-<li><code>used_default_elasticity</code>: si es <code>true</code>, no hubo datos para estimar la demanda. Se mantiene el precio actual, ajustado solo si rompe una regla, y <code>expected_quantity</code> y <code>expected_profit</code> vienen vacíos. Sin stock también se mantiene el precio.</li>
+<li><code>elasticity</code>: cuánto cambian las ventas, en %, por cada 1% que sube el precio. <code>adjusted_for</code> lista el contexto que se tuvo en cuenta.</li>
+<li><code>used_default_elasticity</code>: si es <code>true</code>, no se pudo estimar la demanda; el motivo está en <code>constraints_applied</code>. Se mantiene el precio actual, ajustado solo si rompe una regla, y <code>expected_quantity</code> y <code>expected_profit</code> vienen vacíos. Sin stock también se mantiene el precio.</li>
 <li><code>expected_margin_on_cost_pct</code>: ganancia sobre el costo; es la que se compara con <code>min_margin_pct</code>.</li>
 <li><code>expected_margin_pct</code>: ganancia <strong>sobre el precio</strong>. Con costo 100 y precio 115, el primero da 15% y este, 13%.</li>
 <li><code>constraints_applied</code>: las reglas aplicadas. Si chocan, gana el margen mínimo, después la variación diaria y por último el competidor, y lo indica acá.</li>
@@ -564,7 +569,61 @@ BODY_ES = """
 <p>Se conservan las últimas 20 versiones. Las más viejas se borran al entrenar, salvo la vigente.</p>
 </section>
 
-<section id="datasets"><h2>8. Administrar datasets</h2>
+<section id="causal"><h2>8. Grafos causales</h2>
+<p>Sirven para saber, antes de medir un efecto, si los datos que tenés alcanzan y por qué variables hay que ajustar. Por ejemplo: si en temporada alta subís el precio y también vendés más, comparar precios y ventas sin tener en cuenta la temporada da un resultado engañoso.</p>
+<p>Vos describís qué variable influye en cuál. En este paso la API no recibe datos ni calcula el efecto: solo revisa el grafo.</p>
+<h3>Revisar el grafo</h3>
+<p><code>POST /api/v1/causal/dag/validate</code> recibe <code>nodes</code> (variables) y <code>edges</code> (flechas de causa a efecto). Informa todos los problemas juntos: ciclos, repeticiones y variables sin declarar. Marcá con <code>"observed": false</code> las que influyen pero no podés medir: declararlas es lo que permite detectar que falta un dato.</p>
+<h3>Saber por qué variables ajustar</h3>
+<pre><code>curl -X POST http://localhost:8000/api/v1/causal/dag/identify \\
+  -H "X-API-Key: TU_CLAVE" -H "Content-Type: application/json" \\
+  -d '{
+    "dag": {
+      "nodes": [{"name": "temporada"}, {"name": "precio"}, {"name": "visitas"}, {"name": "ventas"}],
+      "edges": [
+        {"source": "temporada", "target": "precio"}, {"source": "temporada", "target": "ventas"},
+        {"source": "precio", "target": "visitas"}, {"source": "visitas", "target": "ventas"}
+      ]
+    },
+    "treatment": "precio", "outcome": "ventas", "proposed_adjustment": ["visitas"]
+  }'</code></pre>
+<p>En este ejemplo hay que ajustar por <code>temporada</code>, y la propuesta de ajustar por <code>visitas</code> se rechaza, porque son parte del efecto del precio.</p>
+<h3>Cómo leer la respuesta</h3>
+<ul>
+<li><code>identifiable_by_backdoor</code>: <code>true</code> si alcanza con ajustar por variables que podés medir. <code>false</code> no descarta otros métodos, como un experimento.</li>
+<li><code>adjustment_set</code>: las variables por las que ajustar. Una lista vacía significa que no hace falta; puede haber otros conjuntos igual de válidos.</li>
+<li><code>open_path</code>: si no se puede, el camino de confusión que queda abierto.</li>
+<li><code>not_adjustable</code>: consecuencias del tratamiento, por las que no conviene ajustar.</li>
+<li><code>proposed_adjustment</code>: si mandaste una propuesta, indica si es válida y qué le falta o le sobra.</li>
+</ul>
+<div class="note"><strong>La respuesta vale lo que valga el grafo.</strong> La API no puede saber si olvidaste una causa: solo trabaja con lo que declarás.</div>
+</section>
+
+<section id="efectos"><h2>9. Estimar un efecto</h2>
+<p><code>POST /api/v1/causal/effects</code> responde cuánto cambia un resultado por una acción que se hizo o no se hizo (por ejemplo, un descuento), descontando lo que se explica por otras causas. Usa el grafo para decidir por qué variables ajustar.</p>
+<p>En <a href="/docs">/docs</a> hay un pedido de ejemplo listo para probar: 240 días simulados en los que un descuento suma 5 ventas. La comparación simple da 8,9, porque en temporada alta hay más descuentos y también más ventas; la estimación ajustada da cerca de 5.</p>
+<h3>Qué mandar</h3>
+<div class="table"><table>
+<tr><th>Campo</th><th>Significado</th></tr>
+<tr><td><code>dag</code>, <code>treatment</code>, <code>outcome</code></td><td>El grafo, la acción y el resultado, igual que en <code>/causal/dag/identify</code>.</td></tr>
+<tr><td><code>data</code></td><td>Una lista por variable, todas del mismo largo. La acción vale 0 o 1. Los textos se toman como categorías.</td></tr>
+<tr><td><code>adjustment_set</code></td><td>Opcional: por qué variables ajustar. Tiene que ser válido según el grafo.</td></tr>
+<tr><td><code>negative_control_outcome</code></td><td>Opcional y muy recomendable: algo que la acción no pudo cambiar, como las ventas del mes anterior. Si aparece un efecto ahí, falta alguna causa.</td></tr>
+</table></div>
+<h3>Cómo leer la respuesta</h3>
+<ul>
+<li><code>ate</code> y <code>ci_95</code>: el efecto promedio y su intervalo de confianza. Si el intervalo incluye el cero, los datos no alcanzan para afirmar que hay efecto.</li>
+<li><code>unadjusted_difference</code>: la comparación simple entre grupos, para ver cuánto cambió el ajuste.</li>
+<li><code>overlap</code>: si los dos grupos son comparables. Si no lo son, la API responde 422 en vez de un número.</li>
+<li><code>balance</code>: qué tan parecidos quedan los grupos después de ajustar. Conviene menos de 0,1.</li>
+<li><code>placebo</code>: el efecto de una acción inventada, que debe dar cero. Controla el cálculo, no las causas omitidas.</li>
+<li><code>e_value</code>: qué tan fuerte tendría que ser una causa omitida para explicar todo el efecto. Cerca de 1, alcanza con una muy débil.</li>
+<li><code>warnings</code>: lo que conviene revisar antes de usar el resultado.</li>
+</ul>
+<div class="note"><strong>Ningún control detecta con certeza una causa que no declaraste.</strong> Para una decisión importante, un experimento con asignación al azar es más confiable.</div>
+</section>
+
+<section id="datasets"><h2>10. Administrar datasets</h2>
 <div class="table"><table>
 <tr><th>Acción</th><th>Ruta</th><th>Detalle</th></tr>
 <tr><td>Subir</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>Un archivo idéntico a otro ya subido no se duplica.</td></tr>
@@ -577,15 +636,17 @@ BODY_ES = """
 <p>Cada empresa puede tener hasta 50 datasets y 500 MB en total. Al llegar al tope, borrá los que ya no uses o reemplazá uno existente.</p>
 </section>
 
-<section id="limites"><h2>9. Límites y errores</h2>
+<section id="limites"><h2>11. Límites y errores</h2>
 <div class="table"><table>
 <tr><th>Límite</th><th>Valor</th></tr>
 <tr><td>Pedidos por empresa</td><td>120 por minuto; <code>/train</code>, 5; subir o reemplazar datasets, 10</td></tr>
 <tr><td>Pedidos por IP</td><td>600 por minuto. <code>/health</code> no cuenta, para que un monitor pueda consultarla seguido</td></tr>
 <tr><td>Altas y cambios de clave por IP</td><td>10 por hora cada uno</td></tr>
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
-<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000</td></tr>
-<tr><td>SmartRoute</td><td>100 paradas y 100 vehículos</td></tr>
+<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; 10 variables de contexto; precios y costos entre 0,0001 y 1.000.000.000; hasta 1.000.000.000 de unidades en stock o ventas</td></tr>
+<tr><td>SmartRoute</td><td>100 paradas y 100 vehículos; horarios de hasta 10.000.000 de minutos</td></tr>
+<tr><td>Grafos causales</td><td>50 variables y 500 flechas</td></tr>
+<tr><td>Estimar un efecto</td><td>De 50 observaciones por grupo a 50.000 en total; 10 del grupo más chico por variable de ajuste; 20 categorías por variable; 10 pedidos por minuto</td></tr>
 <tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo; <code>time_on_site_minutes</code> hasta 10.080 (una semana) y <code>company_size</code> hasta 10.000.000, también en el histórico para entrenar</td></tr>
 </table></div>
 <div class="table"><table>
@@ -600,11 +661,12 @@ BODY_ES = """
 </table></div>
 </section>
 
-<section id="limitaciones"><h2>10. Limitaciones actuales</h2>
+<section id="limitaciones"><h2>12. Limitaciones actuales</h2>
 <p>Conviene conocerlas antes de usar los resultados en una decisión real.</p>
 <h3>DynamicPricing</h3>
 <ul>
-<li>Estima la demanda solo a partir del precio: no considera temporada, promociones ni cambios del mercado. Con pocos eventos, la estimación es débil.</li>
+<li>Solo tiene en cuenta la temporada, las promociones u otras causas si las mandás en <code>context</code>. <strong>Sin contexto, la recomendación puede quedar muy por encima del mejor precio.</strong></li>
+<li>Supone que el contexto cambia el nivel de ventas, pero no cuánto pesa el precio. Con pocos eventos o ventas muy variables, la estimación es débil, y la respuesta no indica su margen de error.</li>
 <li>El competidor solo funciona como techo: no hace bajar el precio si ya estás por debajo de ese límite.</li>
 </ul>
 <h3>SmartRoute</h3>
@@ -623,17 +685,26 @@ BODY_ES = """
 <li>El alta no verifica el email, y el error 409 permite saber si un email ya está registrado. El email no distingue mayúsculas: se guarda en minúsculas.</li>
 <li>El historial de modelos guarda las últimas 20 versiones por empresa, y el espacio para datasets es de 50 archivos y 500 MB por empresa.</li>
 </ul>
+<h3>Grafos causales y efectos</h3>
+<ul>
+<li>Solo se busca el ajuste por puerta trasera, para el efecto total de una acción de sí o no. No sirven todavía para acciones graduales, como distintos niveles de precio.</li>
+<li>Los modelos captan relaciones rectas, curvas simples, quiebres y combinaciones de a dos variables, según el tamaño de la muestra. Una relación muy abrupta o con valores extremos puede sesgar el resultado sin que aparezca un aviso.</li>
+<li>El intervalo supone observaciones independientes. Con muchas filas del mismo cliente o producto, sale más angosto de lo que corresponde.</li>
+<li>No se guardan los grafos, los datos ni los resultados.</li>
+<li>DynamicPricing y LeadMatch no toman estos grafos ni estas estimaciones: el contexto para los precios lo elegís vos.</li>
+</ul>
 </section>
 
-<section id="operacion"><h2>11. Instalación</h2>
+<section id="operacion"><h2>13. Instalación</h2>
 <p>Para quien instala la plataforma. Requiere Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
-alembic upgrade head
+python migrar.py
 uvicorn app.main:app</code></pre>
 <ul>
-<li><strong>Base existente:</strong> hacé un backup y corré <code>alembic upgrade head</code> antes de arrancar la versión nueva. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir. Si dos empresas comparten email (sin distinguir mayúsculas), la migración se detiene sin cambios y lista los repetidos.</li>
-<li><strong>Detrás de un proxy o PaaS:</strong> definí <code>TRUSTED_PROXY_HOPS</code> (ver <code>.env.example</code>). Si no, todos los clientes comparten los límites por IP.</li>
+<li><strong>Base existente:</strong> hacé un backup y corré <code>python migrar.py</code> antes de arrancar la versión nueva; la imagen de Docker lo hace sola. Las claves emitidas siguen funcionando, pero esa migración no se puede revertir. Si dos empresas comparten email (sin distinguir mayúsculas), la migración se detiene sin cambios y lista los repetidos.</li>
+<li><strong>Producción:</strong> con <code>ENV=production</code>, que la imagen de Docker ya trae, la API no arranca sin PostgreSQL o sin una carpeta <code>storage/</code> escribible. <code>/health</code> responde 503 si la base no contesta.</li>
+<li><strong>Detrás de un proxy o PaaS:</strong> definí <code>CLIENT_IP_HEADER</code> o <code>TRUSTED_PROXY_HOPS</code> (ver <code>.env.example</code>). Si no, todos los clientes comparten los límites por IP.</li>
 <li><strong>Archivos:</strong> los datasets y modelos se guardan en <code>storage/</code>. En un PaaS, montá ahí un volumen persistente o se perderán al redesplegar.</li>
 <li><strong>Cuotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> y <code>MAX_MODEL_VERSIONS</code> cambian los topes por empresa.</li>
 <li><strong>Varias instancias:</strong> los contadores de límites están en memoria de cada proceso. Para compartirlos hace falta un almacenamiento común, como Redis.</li>
@@ -650,6 +721,8 @@ BODY_EN = """
 <li><a href="#pricing">DynamicPricing</a></li>
 <li><a href="#route">SmartRoute</a></li>
 <li><a href="#lead">LeadMatch</a></li>
+<li><a href="#causal">Causal graphs</a></li>
+<li><a href="#effects">Estimating an effect</a></li>
 <li><a href="#datasets">Managing datasets</a></li>
 <li><a href="#limits">Limits and errors</a></li>
 <li><a href="#limitations">Current limitations</a></li>
@@ -725,7 +798,9 @@ BODY_EN = """
 <div class="table"><table>
 <tr><th>Field</th><th>Meaning</th></tr>
 <tr><td><code>base_cost</code>, <code>current_price</code></td><td>Unit cost and current price. Required.</td></tr>
-<tr><td><code>purchase_events</code></td><td>Past sales: price and quantity. Estimating demand takes at least 4 events with sales and 2 different prices.</td></tr>
+<tr><td><code>purchase_events</code></td><td>Past sales: price and quantity. Include days without sales too, with quantity 0: they show which price is too high. It takes at least 4 events, 2 of them with sales, and 2 different prices.</td></tr>
+<tr><td><code>context</code>, in each event</td><td>Optional and strongly recommended: whatever influenced both price and sales, such as <code>{"high_season": true, "promo": "2x1"}</code>. Without it, if you raise prices in high season, it looks as if raising them costs no sales. Every event carries the same variables, and each one takes 5 more events (one per category if it is text). Do not include consequences of the price, such as visits; if in doubt, check with <a href="#causal">Causal graphs</a>.</td></tr>
+<tr><td><code>current_context</code></td><td>Optional: the context you want the price for. If not set, expected sales are the average of the observed contexts.</td></tr>
 <tr><td><code>stock</code></td><td>Units available: no more than this is expected to sell. It must refer to the same period as <code>purchase_events</code>. Required.</td></tr>
 <tr><td><code>min_margin_pct</code></td><td>Minimum profit <strong>on cost</strong>. Default: 0.15.</td></tr>
 <tr><td><code>max_daily_variation_pct</code></td><td>How far the price may move from the current one. Default: 0.05.</td></tr>
@@ -735,7 +810,8 @@ BODY_EN = """
 <h3>How to read the response</h3>
 <ul>
 <li><code>recommended_price</code>: the suggested price.</li>
-<li><code>used_default_elasticity</code>: if <code>true</code>, there was no data to estimate demand. The current price is kept, adjusted only if it breaks a rule, and <code>expected_quantity</code> and <code>expected_profit</code> come back empty. The price is also kept when there is no stock.</li>
+<li><code>elasticity</code>: how much sales change, in %, for each 1% the price goes up. <code>adjusted_for</code> lists the context taken into account.</li>
+<li><code>used_default_elasticity</code>: if <code>true</code>, demand could not be estimated; the reason is in <code>constraints_applied</code>. The current price is kept, adjusted only if it breaks a rule, and <code>expected_quantity</code> and <code>expected_profit</code> come back empty. The price is also kept when there is no stock.</li>
 <li><code>expected_margin_on_cost_pct</code>: profit on cost; this is the one to compare with <code>min_margin_pct</code>.</li>
 <li><code>expected_margin_pct</code>: profit <strong>on price</strong>. With a cost of 100 and a price of 115, the first is 15% and this one is 13%.</li>
 <li><code>constraints_applied</code>: the rules applied. If they conflict, minimum margin wins, then daily variation, and the competitor last, and this field says so.</li>
@@ -798,7 +874,61 @@ BODY_EN = """
 <p>The last 20 versions are kept. Older ones are deleted when training, except the current one.</p>
 </section>
 
-<section id="datasets"><h2>8. Managing datasets</h2>
+<section id="causal"><h2>8. Causal graphs</h2>
+<p>Use them to find out, before measuring an effect, whether your data is enough and which variables to adjust for. For example: if you raise prices in high season and also sell more, comparing prices and sales without accounting for the season gives a misleading result.</p>
+<p>You describe which variable influences which. At this step the API receives no data and does not calculate the effect: it only reviews the graph.</p>
+<h3>Check the graph</h3>
+<p><code>POST /api/v1/causal/dag/validate</code> takes <code>nodes</code> (variables) and <code>edges</code> (arrows from cause to effect). It reports every problem at once: cycles, repetitions and undeclared variables. Mark variables that matter but you cannot measure with <code>"observed": false</code>: declaring them is what makes it possible to detect missing data. Messages and problem codes are in Spanish.</p>
+<h3>Find out which variables to adjust for</h3>
+<pre><code>curl -X POST http://localhost:8000/api/v1/causal/dag/identify \\
+  -H "X-API-Key: YOUR_KEY" -H "Content-Type: application/json" \\
+  -d '{
+    "dag": {
+      "nodes": [{"name": "season"}, {"name": "price"}, {"name": "visits"}, {"name": "sales"}],
+      "edges": [
+        {"source": "season", "target": "price"}, {"source": "season", "target": "sales"},
+        {"source": "price", "target": "visits"}, {"source": "visits", "target": "sales"}
+      ]
+    },
+    "treatment": "price", "outcome": "sales", "proposed_adjustment": ["visits"]
+  }'</code></pre>
+<p>In this example you need to adjust for <code>season</code>, and the proposal to adjust for <code>visits</code> is rejected, because visits are part of the effect of price.</p>
+<h3>How to read the response</h3>
+<ul>
+<li><code>identifiable_by_backdoor</code>: <code>true</code> if adjusting for variables you can measure is enough. <code>false</code> does not rule out other methods, such as an experiment.</li>
+<li><code>adjustment_set</code>: the variables to adjust for. An empty list means no adjustment is needed; other sets may be equally valid.</li>
+<li><code>open_path</code>: if it is not possible, the confounding path that stays open.</li>
+<li><code>not_adjustable</code>: consequences of the treatment, which you should not adjust for.</li>
+<li><code>proposed_adjustment</code>: if you sent a proposal, says whether it is valid and what is missing or should not be there.</li>
+</ul>
+<div class="note"><strong>The answer is only as good as the graph.</strong> The API cannot know whether you forgot a cause: it only works with what you declare.</div>
+</section>
+
+<section id="effects"><h2>9. Estimating an effect</h2>
+<p><code>POST /api/v1/causal/effects</code> tells you how much an outcome changes because of an action that was or was not taken (for example, a discount), leaving out what other causes explain. It uses the graph to decide which variables to adjust for.</p>
+<p><a href="/docs">/docs</a> has a sample request ready to try: 240 simulated days in which a discount adds 5 sales. The simple comparison gives 8.9, because high season has more discounts and also more sales; the adjusted estimate gives about 5.</p>
+<h3>What to send</h3>
+<div class="table"><table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><code>dag</code>, <code>treatment</code>, <code>outcome</code></td><td>The graph, the action and the outcome, as in <code>/causal/dag/identify</code>.</td></tr>
+<tr><td><code>data</code></td><td>One list per variable, all the same length. The action is 0 or 1. Text is treated as categories.</td></tr>
+<tr><td><code>adjustment_set</code></td><td>Optional: which variables to adjust for. It must be valid according to the graph.</td></tr>
+<tr><td><code>negative_control_outcome</code></td><td>Optional and strongly recommended: something the action could not change, such as last month's sales. If an effect shows up there, a cause is missing.</td></tr>
+</table></div>
+<h3>How to read the response</h3>
+<ul>
+<li><code>ate</code> and <code>ci_95</code>: the average effect and its confidence interval. If the interval includes zero, the data is not enough to claim an effect.</li>
+<li><code>unadjusted_difference</code>: the simple comparison between groups, to see how much the adjustment changed.</li>
+<li><code>overlap</code>: whether the two groups are comparable. If they are not, the API returns 422 instead of a number.</li>
+<li><code>balance</code>: how similar the groups are after adjusting. Below 0.1 is preferable.</li>
+<li><code>placebo</code>: the effect of a made-up action, which should be zero. It checks the calculation, not omitted causes.</li>
+<li><code>e_value</code>: how strong an omitted cause would have to be to explain the whole effect. Close to 1, a very weak one is enough.</li>
+<li><code>warnings</code>: what to review before using the result.</li>
+</ul>
+<div class="note"><strong>No check can reliably detect a cause you did not declare.</strong> For an important decision, an experiment with random assignment is more reliable.</div>
+</section>
+
+<section id="datasets"><h2>10. Managing datasets</h2>
 <div class="table"><table>
 <tr><th>Action</th><th>Route</th><th>Details</th></tr>
 <tr><td>Upload</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>A file identical to one already uploaded is not duplicated.</td></tr>
@@ -811,15 +941,17 @@ BODY_EN = """
 <p>Each company can have up to 50 datasets and 500 MB in total. When you reach the limit, delete the ones you no longer use or replace an existing one.</p>
 </section>
 
-<section id="limits"><h2>9. Limits and errors</h2>
+<section id="limits"><h2>11. Limits and errors</h2>
 <div class="table"><table>
 <tr><th>Limit</th><th>Value</th></tr>
 <tr><td>Requests per company</td><td>120 per minute; <code>/train</code>, 5; uploading or replacing datasets, 10</td></tr>
 <tr><td>Requests per IP</td><td>600 per minute. <code>/health</code> does not count, so a monitor can poll it often</td></tr>
 <tr><td>Sign-ups and key changes per IP</td><td>10 per hour each</td></tr>
 <tr><td>Size</td><td>25 MB per file and 10 MB per JSON request</td></tr>
-<tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; prices and costs between 0.0001 and 1,000,000,000</td></tr>
-<tr><td>SmartRoute</td><td>100 stops and 100 vehicles</td></tr>
+<tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; 10 context variables; prices and costs between 0.0001 and 1,000,000,000; up to 1,000,000,000 units in stock or sales</td></tr>
+<tr><td>SmartRoute</td><td>100 stops and 100 vehicles; times up to 10,000,000 minutes</td></tr>
+<tr><td>Causal graphs</td><td>50 variables and 500 arrows</td></tr>
+<tr><td>Estimating an effect</td><td>From 50 observations per group to 50,000 in total; 10 from the smaller group per adjustment variable; 20 categories per variable; 10 requests per minute</td></tr>
 <tr><td>LeadMatch</td><td>1,000 leads, 200 sales reps and 2,000,000 lead-by-slot combinations; <code>time_on_site_minutes</code> up to 10,080 (one week) and <code>company_size</code> up to 10,000,000, also in the training history</td></tr>
 </table></div>
 <div class="table"><table>
@@ -834,11 +966,12 @@ BODY_EN = """
 </table></div>
 </section>
 
-<section id="limitations"><h2>10. Current limitations</h2>
+<section id="limitations"><h2>12. Current limitations</h2>
 <p>These are worth knowing before you use the results in a real decision.</p>
 <h3>DynamicPricing</h3>
 <ul>
-<li>It estimates demand from price alone: it does not consider seasonality, promotions or market changes. With few events, the estimate is weak.</li>
+<li>It only accounts for seasonality, promotions or other causes if you send them in <code>context</code>. <strong>Without context, the recommendation can end up far above the best price.</strong></li>
+<li>It assumes context changes the level of sales, but not how much price matters. With few events or very variable sales the estimate is weak, and the response does not show its margin of error.</li>
 <li>The competitor only acts as a ceiling: it does not push the price down if you are already below that limit.</li>
 </ul>
 <h3>SmartRoute</h3>
@@ -857,17 +990,26 @@ BODY_EN = """
 <li>Sign-up does not verify the email, and the 409 error reveals whether an email is already registered. The email is case-insensitive: it is stored in lowercase.</li>
 <li>The model history keeps the last 20 versions per company, and dataset storage is limited to 50 files and 500 MB per company.</li>
 </ul>
+<h3>Causal graphs and effects</h3>
+<ul>
+<li>Only back-door adjustment is searched, for the total effect of a yes-or-no action. They do not yet work for gradual actions, such as different price levels.</li>
+<li>The models capture straight relationships, simple curves, bends and combinations of two variables, depending on sample size. A very steep relationship or one with extreme values can bias the result without a warning.</li>
+<li>The interval assumes independent observations. With many rows from the same customer or product, it comes out narrower than it should.</li>
+<li>Graphs, data and results are not stored.</li>
+<li>DynamicPricing and LeadMatch do not read these graphs or estimates: you choose the context for prices.</li>
+</ul>
 </section>
 
-<section id="install"><h2>11. Installation</h2>
+<section id="install"><h2>13. Installation</h2>
 <p>For whoever installs the platform. Requires Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
-alembic upgrade head
+python migrar.py
 uvicorn app.main:app</code></pre>
 <ul>
-<li><strong>Existing database:</strong> back it up and run <code>alembic upgrade head</code> before starting the new version. Keys already issued keep working, but that migration cannot be reverted. If two companies share an email (case-insensitive), the migration stops without changes and lists the duplicates.</li>
-<li><strong>Behind a proxy or PaaS:</strong> set <code>TRUSTED_PROXY_HOPS</code> (see <code>.env.example</code>). Otherwise, all clients share the per-IP limits.</li>
+<li><strong>Existing database:</strong> back it up and run <code>python migrar.py</code> before starting the new version; the Docker image does this by itself. Keys already issued keep working, but that migration cannot be reverted. If two companies share an email (case-insensitive), the migration stops without changes and lists the duplicates.</li>
+<li><strong>Production:</strong> with <code>ENV=production</code>, which the Docker image already sets, the API does not start without PostgreSQL or a writable <code>storage/</code> folder. <code>/health</code> returns 503 if the database does not answer.</li>
+<li><strong>Behind a proxy or PaaS:</strong> set <code>CLIENT_IP_HEADER</code> or <code>TRUSTED_PROXY_HOPS</code> (see <code>.env.example</code>). Otherwise, all clients share the per-IP limits.</li>
 <li><strong>Files:</strong> datasets and models are stored in <code>storage/</code>. On a PaaS, mount a persistent volume there or they will be lost on redeploy.</li>
 <li><strong>Quotas:</strong> <code>MAX_DATASETS_PER_COMPANY</code>, <code>MAX_DATASET_STORAGE_BYTES_PER_COMPANY</code> and <code>MAX_MODEL_VERSIONS</code> change the per-company limits.</li>
 <li><strong>Multiple instances:</strong> limit counters live in each process's memory. Sharing them requires common storage such as Redis.</li>
