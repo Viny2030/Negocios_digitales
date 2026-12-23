@@ -51,14 +51,18 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: list[str] = ["*"]
 
+    # Alta de empresas. True: cualquiera puede registrarse. False: hace falta un código de
+    # `python invitar.py`. Sin definir: abierta en desarrollo, por invitación en producción.
+    OPEN_REGISTRATION: bool | None = None
+
     # Topes de tamaño (bytes). El primero corre para archivos subidos; el segundo, para
     # el resto de los cuerpos (JSON). Ver app/middleware.py.
     MAX_UPLOAD_BYTES: int = 25 * 1024 * 1024
     MAX_JSON_BODY_BYTES: int = 10 * 1024 * 1024
 
-    # Cuotas por empresa (ver app/services/dataset_ingestion.py y model_registry.py). El alta
-    # es abierta: sin estos topes, una sola key podía llenar el disco a fuerza de uploads de
-    # 25 MB y de reentrenamientos (cada uno deja una versión de modelo guardada).
+    # Cuotas por empresa (ver app/services/dataset_ingestion.py y model_registry.py). Sin estos
+    # topes, una sola key podía llenar el disco a fuerza de uploads de 25 MB y de
+    # reentrenamientos (cada uno deja una versión de modelo guardada).
     MAX_DATASETS_PER_COMPANY: int = 50
     MAX_DATASET_STORAGE_BYTES_PER_COMPANY: int = 500 * 1024 * 1024
     # Versiones de modelo que se conservan por empresa y caso. La vigente nunca se borra.
@@ -87,6 +91,10 @@ class Settings(BaseSettings):
     @property
     def es_produccion(self) -> bool:
         return self.ENV.strip().lower() == "production"
+
+    @property
+    def alta_abierta(self) -> bool:
+        return not self.es_produccion if self.OPEN_REGISTRATION is None else self.OPEN_REGISTRATION
 
 
 @lru_cache

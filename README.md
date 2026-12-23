@@ -179,11 +179,12 @@ config.py, database.py, security.py   # config, DB (SQLAlchemy), autenticación 
 model_registry.py                      # versionado de modelos (usado hoy solo por lead_match)
 rate_limit.py                          # rate limiting por API key (slowapi)
 migrar.py                              # deja la base en la última versión del esquema
+invitar.py                             # invitaciones para registrar empresas
 app/
   middleware.py  # tope de tamaño del cuerpo de cada pedido
-  models/        # ORM: Company, Dataset, CausalGraph, CausalRun
+  models/        # ORM: Company, Dataset, CausalGraph, CausalRun, Invitation
   schemas/       # Pydantic compartidos (CompanyCreate/Out, DatasetOut)
-  services/      # dataset_ingestion.py: guardado/hash/activación de datasets
+  services/      # dataset_ingestion.py: guardado/hash/activación de datasets; invitations.py
   api/v1/        # router raíz + endpoints de companies y datasets
   cases/
     dynamic_pricing/   # schemas.py, elasticity.py, optimizer.py, service.py, router.py
@@ -238,6 +239,23 @@ O con Docker (incluye Postgres):
 docker compose up --build
 ```
 
+### Alta por invitación
+
+Con `ENV=production` (la imagen de Docker ya lo define) nadie puede registrarse sin un código de
+invitación, de un solo uso, en `invitation_code`. En desarrollo el alta es abierta.
+`OPEN_REGISTRATION=true` o `false` lo cambia en cualquiera de los dos casos.
+
+```bash
+python invitar.py "Kiosco Ana"            # muestra el código, solo esa vez; vence en 30 días
+python invitar.py --listar
+python invitar.py --anular 3              # solo si no se usó
+
+docker compose exec api python invitar.py "Kiosco Ana"    # con Docker
+```
+
+El comando usa la base de `DATABASE_URL` y la muestra, sin la contraseña, antes de hacer nada. No
+hay una ruta de la API para crear invitaciones, a propósito.
+
 ## Migraciones (Alembic)
 
 `python migrar.py` deja la base en la última versión del esquema. El contenedor lo corre
@@ -278,7 +296,7 @@ API), así que no hace falta tocar `alembic.ini` para apuntar a otra base.
 ## Ejemplo end-to-end por producto
 
 ```bash
-# 0) Registrar empresa y guardar el api_key devuelto
+# 0) Registrar empresa y guardar el api_key devuelto (con Docker, sumá "invitation_code")
 curl -X POST localhost:8000/api/v1/companies -H "Content-Type: application/json" \
   -d '{"name": "Empresa Demo", "contact_email": "demo@empresa.com"}'
 ```
@@ -434,9 +452,8 @@ los límites por IP, incluido el de 10 altas por hora. Al desplegar, comprobá q
 
 ## Qué falta para producción
 
-- **Autenticación más robusta para empresas**: el alta es abierta (sin verificar el
-  email) y responde 409 si el email ya existe, lo que permite averiguar quién está
-  registrado. Una key no vence hasta que se rote o se marque `is_active=False` a mano.
+- **Autenticación más robusta para empresas**: el alta no verifica el email. Con el alta
+  abierta, además, el 409 permite averiguar quién está registrado. Una key no vence hasta que se rote o se marque `is_active=False` a mano.
 - **Panel/frontend real para clientes**: `dashboard.html` es un panel de pruebas
   técnico para desarrollo/QA, no una UI pensada para que una empresa cliente use día a
   día.
