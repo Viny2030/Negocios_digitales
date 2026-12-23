@@ -20,7 +20,7 @@ actualizar ese script, incluida su sección de limitaciones.
 
 | Producto | Endpoint principal | Algoritmo | ¿Entrena algo? |
 |---|---|---|---|
-| **DynamicPricing API** | `POST /api/v1/dynamic-pricing/price` | Regresión log-log (elasticidad precio-demanda) + `scipy.optimize.minimize_scalar` para el precio que maximiza margen o volumen, con margen mínimo y variación diaria máxima como restricciones | No — stateless por request |
+| **DynamicPricing API** | `POST /api/v1/dynamic-pricing/price` | Regresión de Poisson de las ventas sobre el precio y el contexto (elasticidad) + `scipy.optimize.minimize_scalar` para el precio que maximiza margen o volumen, con margen mínimo y variación diaria máxima como restricciones | No — stateless por request |
 | **SmartRoute Fleet** | `POST /api/v1/smart-route/plan-routes` | VRPTW: heurística de ahorros de Clarke-Wright + mejora local 2-opt, con asignación de vehículos por capacidad, reparación de factibilidad de ventanas horarias y reinserción de las paradas descartadas | No — stateless por request |
 | **LeadMatch Engine** | `POST /api/v1/lead-match/match` (+ `POST /api/v1/lead-match/train`) | Regresión logística (`scikit-learn`) para probabilidad de conversión + algoritmo húngaro (`scipy.optimize.linear_sum_assignment`) para la asignación óptima lead-vendedor respetando capacidad | Sí — un clasificador por empresa, entrenado sincrónico (segundos) a partir de un dataset subido |
 
@@ -62,7 +62,8 @@ No es un cuarto producto: es la base para medir efectos sin confundir causa con 
   solapamiento, balance, placebo, control negativo opcional y E-value. Si el efecto no es
   identificable o los grupos no son comparables, responde 422 en vez de un número.
 
-Nada se guarda. DynamicPricing y LeadMatch todavía no usan este módulo.
+Nada se guarda. DynamicPricing y LeadMatch no usan este módulo: DynamicPricing ajusta por el
+`context` que trae cada evento, y `/causal/dag/identify` ayuda a elegir qué incluir ahí.
 
 ## Multi-tenant: empresas y datasets
 
@@ -373,7 +374,7 @@ aparte e indicar la URL de la API en el campo correspondiente.
 | Rotaciones de key por IP | 10 por hora | 429 |
 | Archivo subido | 25 MB (`MAX_UPLOAD_BYTES`) | 413 |
 | Cuerpo JSON | 10 MB (`MAX_JSON_BODY_BYTES`) | 413 |
-| DynamicPricing | 500 SKU; 5.000 eventos de compra por SKU | 422 |
+| DynamicPricing | 500 SKU; 5.000 eventos de compra por SKU; 10 variables de contexto | 422 |
 | SmartRoute | 100 paradas y 100 vehículos | 422 |
 | Grafos causales | 50 variables y 500 flechas | 422 |
 | Estimar un efecto | 50 observaciones por grupo a 50.000 en total; 10 pedidos por minuto | 422; 429 |

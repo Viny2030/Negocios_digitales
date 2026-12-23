@@ -13,8 +13,9 @@ tiempo real" — no un ciclo async de upload-dataset → /train → esperar.
 """
 
 from enum import Enum
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 # El JSON que acepta Python admite Infinity y NaN, y pydantic los deja pasar por defecto
 # (ge/gt no rechazan +Infinity). Llegaban al optimizador y terminaban en un 500 o en una
@@ -33,6 +34,13 @@ PRECIO_MAXIMO = 1_000_000_000.0
 # pasar a float (OverflowError -> 500).
 UNIDADES_MAXIMAS = 1_000_000_000
 
+MAX_CONTEXT_VARIABLES = 10
+MAX_CONTEXT_VALUE = 1e12
+ContextName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+ContextNumber = Annotated[float, Field(ge=-MAX_CONTEXT_VALUE, le=MAX_CONTEXT_VALUE, allow_inf_nan=False)]
+ContextText = Annotated[str, StringConstraints(max_length=64)]
+Context = dict[ContextName, bool | ContextNumber | ContextText]
+
 
 class PricingObjective(str, Enum):
     margin = "margin"  # maximizar beneficio esperado (precio - costo) * demanda
@@ -46,7 +54,16 @@ class PurchaseEvent(BaseModel):
     model_config = _SOLO_NUMEROS_FINITOS
 
     price: float = Field(..., ge=PRECIO_MINIMO, le=PRECIO_MAXIMO)
-    quantity_sold: int = Field(..., ge=0, le=UNIDADES_MAXIMAS)
+    quantity_sold: int = Field(
+        ..., ge=0, le=UNIDADES_MAXIMAS, description="0 también es información: incluí los días sin ventas"
+    )
+    context: Context | None = Field(
+        default=None,
+        max_length=MAX_CONTEXT_VARIABLES,
+        description="Opcional: lo que influía a la vez en el precio y en las ventas en ese momento (temporada, "
+        "promoción, día). Los textos son categorías. Todos los eventos del SKU tienen que traer las mismas "
+        "variables. No incluyas consecuencias del precio, como las visitas.",
+    )
 
 
 class SkuPricingRequest(BaseModel):
@@ -68,6 +85,12 @@ class SkuPricingRequest(BaseModel):
         description="Historial reciente de (precio, cantidad vendida). Con pocas "
         "observaciones o precios sin variación no se puede estimar la demanda: el motor no "
         "recomienda un cambio de precio (ver used_default_elasticity).",
+    )
+    current_context: Context | None = Field(
+        default=None,
+        max_length=MAX_CONTEXT_VARIABLES,
+        description="Opcional: el contexto para el que se pide el precio, con las mismas variables que los "
+        "eventos. Sin definir, la demanda esperada es el promedio de los contextos observados.",
     )
     competitor_price: float | None = Field(
         default=None,
@@ -94,6 +117,22 @@ class SkuPricingRequest(BaseModel):
         if not v.strip():
             raise ValueError("sku_id no puede estar vacío")
         return v
+
+    @model_validator(mode="after")
+    def _contexto_coherente(self) -> "SkuPricingRequest":
+        contexts = [e.context or {} for e in self.purchase_events]
+        if self.current_context and not any(contexts):
+            raise ValueError("current_context requiere que los purchase_events también traigan context")
+        reference = contexts[0] if contexts else {}
+        for context in [*contexts, *([self.current_context] if self.current_context else [])]:
+            if context.keys() != reference.keys():
+                raise ValueError(
+                    "todos los purchase_events (y current_context) tienen que traer las mismas variables"
+                )
+            for name, value in context.items():
+                if isinstance(value, str) != isinstance(reference[name], str):
+                    raise ValueError(f"context: '{name}' mezcla números y textos")
+        return self
 
 
 # Ejemplo válido que muestran /docs y dashboard.html (antes armaban uno con ceros y textos
@@ -153,9 +192,10 @@ class SkuPricingResult(BaseModel):
         description="Ganancia esperada. None si no hubo datos para estimar la demanda."
     )
     elasticity: float | None = Field(
-        description="Coeficiente b de la regresión log-log estimada (quantity ~ price^b). "
+        description="Cuánto cambian las ventas, en %, por cada 1% que sube el precio. "
         "None si no hubo datos propios suficientes."
     )
+    adjusted_for: list[str] = Field(description="Variables de contexto por las que se ajustó la elasticidad")
     used_default_elasticity: bool = Field(
         description="True si no se pudo estimar la demanda. El precio no es una recomendación "
         "fundada: se mantiene el actual, ajustado solo si rompe una regla."

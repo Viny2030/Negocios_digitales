@@ -8,7 +8,7 @@ Sin datos para estimar la demanda, o sin stock, no hay fundamento para mover el
 precio: se mantiene el actual y solo se ajusta si rompe una de esas reglas.
 
 La curva de beneficio profit(price) = (price - cost) * quantity(price), con
-quantity(price) = exp(a) * price**b (log-log), es no lineal -- por eso el
+quantity(price) = exp(a) * price**b, es no lineal -- por eso el
 "programación lineal o cuadrática" de la propuesta se resuelve acá con un
 optimizador escalar acotado (scipy.optimize.minimize_scalar, method="bounded")
 en vez de PuLP: es la generalización directa del mismo enfoque (optimizar una
@@ -111,7 +111,7 @@ def optimize_price(
 
     if elasticity.is_default:
         constraints_applied.append(
-            "sin_datos: no se pudo estimar la demanda -- se mantiene el precio actual, "
+            f"sin_datos: {elasticity.default_reason} -- se mantiene el precio actual, "
             "ajustado solo si rompe una regla"
         )
         return PriceOptimizationResult(current_within_rules, None, constraints_applied)

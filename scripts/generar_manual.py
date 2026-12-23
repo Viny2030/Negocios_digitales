@@ -116,7 +116,7 @@ GRAPH_TEXT = {
             "company_limit": ("Límite por empresa", ["120 por minuto"]),
             "auth": ("Autenticación", ["header X-API-Key"]),
             "pricing_ep": ("DynamicPricing", ["/dynamic-pricing/price"]),
-            "elasticity": ("Elasticidad", ["regresión log-log"]),
+            "elasticity": ("Elasticidad", ["ajustada por contexto"]),
             "optimizer": ("Optimizador de precio", ["margen y variación diaria"]),
             "price": ("Precio recomendado", ["por SKU"]),
             "route_ep": ("SmartRoute", ["/smart-route/plan-routes"]),
@@ -189,7 +189,7 @@ GRAPH_TEXT = {
             "company_limit": ("Per-company limit", ["120 per minute"]),
             "auth": ("Authentication", ["X-API-Key header"]),
             "pricing_ep": ("DynamicPricing", ["/dynamic-pricing/price"]),
-            "elasticity": ("Elasticity", ["log-log regression"]),
+            "elasticity": ("Elasticity", ["adjusted for context"]),
             "optimizer": ("Price optimizer", ["margin and daily variation"]),
             "price": ("Recommended price", ["per SKU"]),
             "route_ep": ("SmartRoute", ["/smart-route/plan-routes"]),
@@ -493,7 +493,9 @@ BODY_ES = """
 <div class="table"><table>
 <tr><th>Campo</th><th>Significado</th></tr>
 <tr><td><code>base_cost</code>, <code>current_price</code></td><td>Costo unitario y precio actual. Obligatorios.</td></tr>
-<tr><td><code>purchase_events</code></td><td>Ventas anteriores: precio y cantidad. Hacen falta al menos 4 con ventas y 2 precios distintos para estimar la demanda.</td></tr>
+<tr><td><code>purchase_events</code></td><td>Ventas anteriores: precio y cantidad. Incluí también los días sin ventas, con cantidad 0: muestran qué precio es demasiado alto. Hacen falta al menos 4 eventos, 2 con ventas, y 2 precios distintos.</td></tr>
+<tr><td><code>context</code>, en cada evento</td><td>Opcional y muy recomendable: lo que influía a la vez en el precio y en las ventas, como <code>{"temporada_alta": true, "promo": "2x1"}</code>. Sin eso, si subís los precios en temporada alta, parece que subirlos no cuesta ventas. Todos los eventos llevan las mismas variables, y cada una exige 5 eventos más (una por categoría si es texto). No incluyas consecuencias del precio, como las visitas; ante la duda, revisalo con <a href="#causal">Grafos causales</a>.</td></tr>
+<tr><td><code>current_context</code></td><td>Opcional: el contexto para el que pedís el precio. Sin definir, la venta esperada es el promedio de los contextos observados.</td></tr>
 <tr><td><code>stock</code></td><td>Unidades disponibles: no se espera vender más que esto. Debe referirse al mismo período que <code>purchase_events</code>. Obligatorio.</td></tr>
 <tr><td><code>min_margin_pct</code></td><td>Ganancia mínima <strong>sobre el costo</strong>. Por defecto, 0,15.</td></tr>
 <tr><td><code>max_daily_variation_pct</code></td><td>Cuánto puede moverse el precio respecto del actual. Por defecto, 0,05.</td></tr>
@@ -503,7 +505,8 @@ BODY_ES = """
 <h3>Cómo leer la respuesta</h3>
 <ul>
 <li><code>recommended_price</code>: el precio sugerido.</li>
-<li><code>used_default_elasticity</code>: si es <code>true</code>, no hubo datos para estimar la demanda. Se mantiene el precio actual, ajustado solo si rompe una regla, y <code>expected_quantity</code> y <code>expected_profit</code> vienen vacíos. Sin stock también se mantiene el precio.</li>
+<li><code>elasticity</code>: cuánto cambian las ventas, en %, por cada 1% que sube el precio. <code>adjusted_for</code> lista el contexto que se tuvo en cuenta.</li>
+<li><code>used_default_elasticity</code>: si es <code>true</code>, no se pudo estimar la demanda; el motivo está en <code>constraints_applied</code>. Se mantiene el precio actual, ajustado solo si rompe una regla, y <code>expected_quantity</code> y <code>expected_profit</code> vienen vacíos. Sin stock también se mantiene el precio.</li>
 <li><code>expected_margin_on_cost_pct</code>: ganancia sobre el costo; es la que se compara con <code>min_margin_pct</code>.</li>
 <li><code>expected_margin_pct</code>: ganancia <strong>sobre el precio</strong>. Con costo 100 y precio 115, el primero da 15% y este, 13%.</li>
 <li><code>constraints_applied</code>: las reglas aplicadas. Si chocan, gana el margen mínimo, después la variación diaria y por último el competidor, y lo indica acá.</li>
@@ -640,7 +643,7 @@ BODY_ES = """
 <tr><td>Pedidos por IP</td><td>600 por minuto. <code>/health</code> no cuenta, para que un monitor pueda consultarla seguido</td></tr>
 <tr><td>Altas y cambios de clave por IP</td><td>10 por hora cada uno</td></tr>
 <tr><td>Tamaño</td><td>25 MB por archivo y 10 MB por pedido JSON</td></tr>
-<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; precios y costos entre 0,0001 y 1.000.000.000; hasta 1.000.000.000 de unidades en stock o ventas</td></tr>
+<tr><td>DynamicPricing</td><td>500 productos y 5.000 ventas por producto; 10 variables de contexto; precios y costos entre 0,0001 y 1.000.000.000; hasta 1.000.000.000 de unidades en stock o ventas</td></tr>
 <tr><td>SmartRoute</td><td>100 paradas y 100 vehículos; horarios de hasta 10.000.000 de minutos</td></tr>
 <tr><td>Grafos causales</td><td>50 variables y 500 flechas</td></tr>
 <tr><td>Estimar un efecto</td><td>De 50 observaciones por grupo a 50.000 en total; 10 del grupo más chico por variable de ajuste; 20 categorías por variable; 10 pedidos por minuto</td></tr>
@@ -662,7 +665,8 @@ BODY_ES = """
 <p>Conviene conocerlas antes de usar los resultados en una decisión real.</p>
 <h3>DynamicPricing</h3>
 <ul>
-<li>Estima la demanda solo a partir del precio: no considera temporada, promociones ni cambios del mercado. Con pocos eventos, la estimación es débil.</li>
+<li>Solo tiene en cuenta la temporada, las promociones u otras causas si las mandás en <code>context</code>. <strong>Sin contexto, la recomendación puede quedar muy por encima del mejor precio.</strong></li>
+<li>Supone que el contexto cambia el nivel de ventas, pero no cuánto pesa el precio. Con pocos eventos o ventas muy variables, la estimación es débil, y la respuesta no indica su margen de error.</li>
 <li>El competidor solo funciona como techo: no hace bajar el precio si ya estás por debajo de ese límite.</li>
 </ul>
 <h3>SmartRoute</h3>
@@ -687,7 +691,7 @@ BODY_ES = """
 <li>Los modelos captan relaciones rectas, curvas simples, quiebres y combinaciones de a dos variables, según el tamaño de la muestra. Una relación muy abrupta o con valores extremos puede sesgar el resultado sin que aparezca un aviso.</li>
 <li>El intervalo supone observaciones independientes. Con muchas filas del mismo cliente o producto, sale más angosto de lo que corresponde.</li>
 <li>No se guardan los grafos, los datos ni los resultados.</li>
-<li>DynamicPricing y LeadMatch todavía no usan estos grafos ni estas estimaciones en sus recomendaciones.</li>
+<li>DynamicPricing y LeadMatch no toman estos grafos ni estas estimaciones: el contexto para los precios lo elegís vos.</li>
 </ul>
 </section>
 
@@ -794,7 +798,9 @@ BODY_EN = """
 <div class="table"><table>
 <tr><th>Field</th><th>Meaning</th></tr>
 <tr><td><code>base_cost</code>, <code>current_price</code></td><td>Unit cost and current price. Required.</td></tr>
-<tr><td><code>purchase_events</code></td><td>Past sales: price and quantity. Estimating demand takes at least 4 events with sales and 2 different prices.</td></tr>
+<tr><td><code>purchase_events</code></td><td>Past sales: price and quantity. Include days without sales too, with quantity 0: they show which price is too high. It takes at least 4 events, 2 of them with sales, and 2 different prices.</td></tr>
+<tr><td><code>context</code>, in each event</td><td>Optional and strongly recommended: whatever influenced both price and sales, such as <code>{"high_season": true, "promo": "2x1"}</code>. Without it, if you raise prices in high season, it looks as if raising them costs no sales. Every event carries the same variables, and each one takes 5 more events (one per category if it is text). Do not include consequences of the price, such as visits; if in doubt, check with <a href="#causal">Causal graphs</a>.</td></tr>
+<tr><td><code>current_context</code></td><td>Optional: the context you want the price for. If not set, expected sales are the average of the observed contexts.</td></tr>
 <tr><td><code>stock</code></td><td>Units available: no more than this is expected to sell. It must refer to the same period as <code>purchase_events</code>. Required.</td></tr>
 <tr><td><code>min_margin_pct</code></td><td>Minimum profit <strong>on cost</strong>. Default: 0.15.</td></tr>
 <tr><td><code>max_daily_variation_pct</code></td><td>How far the price may move from the current one. Default: 0.05.</td></tr>
@@ -804,7 +810,8 @@ BODY_EN = """
 <h3>How to read the response</h3>
 <ul>
 <li><code>recommended_price</code>: the suggested price.</li>
-<li><code>used_default_elasticity</code>: if <code>true</code>, there was no data to estimate demand. The current price is kept, adjusted only if it breaks a rule, and <code>expected_quantity</code> and <code>expected_profit</code> come back empty. The price is also kept when there is no stock.</li>
+<li><code>elasticity</code>: how much sales change, in %, for each 1% the price goes up. <code>adjusted_for</code> lists the context taken into account.</li>
+<li><code>used_default_elasticity</code>: if <code>true</code>, demand could not be estimated; the reason is in <code>constraints_applied</code>. The current price is kept, adjusted only if it breaks a rule, and <code>expected_quantity</code> and <code>expected_profit</code> come back empty. The price is also kept when there is no stock.</li>
 <li><code>expected_margin_on_cost_pct</code>: profit on cost; this is the one to compare with <code>min_margin_pct</code>.</li>
 <li><code>expected_margin_pct</code>: profit <strong>on price</strong>. With a cost of 100 and a price of 115, the first is 15% and this one is 13%.</li>
 <li><code>constraints_applied</code>: the rules applied. If they conflict, minimum margin wins, then daily variation, and the competitor last, and this field says so.</li>
@@ -941,7 +948,7 @@ BODY_EN = """
 <tr><td>Requests per IP</td><td>600 per minute. <code>/health</code> does not count, so a monitor can poll it often</td></tr>
 <tr><td>Sign-ups and key changes per IP</td><td>10 per hour each</td></tr>
 <tr><td>Size</td><td>25 MB per file and 10 MB per JSON request</td></tr>
-<tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; prices and costs between 0.0001 and 1,000,000,000; up to 1,000,000,000 units in stock or sales</td></tr>
+<tr><td>DynamicPricing</td><td>500 products and 5,000 sales per product; 10 context variables; prices and costs between 0.0001 and 1,000,000,000; up to 1,000,000,000 units in stock or sales</td></tr>
 <tr><td>SmartRoute</td><td>100 stops and 100 vehicles; times up to 10,000,000 minutes</td></tr>
 <tr><td>Causal graphs</td><td>50 variables and 500 arrows</td></tr>
 <tr><td>Estimating an effect</td><td>From 50 observations per group to 50,000 in total; 10 from the smaller group per adjustment variable; 20 categories per variable; 10 requests per minute</td></tr>
@@ -963,7 +970,8 @@ BODY_EN = """
 <p>These are worth knowing before you use the results in a real decision.</p>
 <h3>DynamicPricing</h3>
 <ul>
-<li>It estimates demand from price alone: it does not consider seasonality, promotions or market changes. With few events, the estimate is weak.</li>
+<li>It only accounts for seasonality, promotions or other causes if you send them in <code>context</code>. <strong>Without context, the recommendation can end up far above the best price.</strong></li>
+<li>It assumes context changes the level of sales, but not how much price matters. With few events or very variable sales the estimate is weak, and the response does not show its margin of error.</li>
 <li>The competitor only acts as a ceiling: it does not push the price down if you are already below that limit.</li>
 </ul>
 <h3>SmartRoute</h3>
@@ -988,7 +996,7 @@ BODY_EN = """
 <li>The models capture straight relationships, simple curves, bends and combinations of two variables, depending on sample size. A very steep relationship or one with extreme values can bias the result without a warning.</li>
 <li>The interval assumes independent observations. With many rows from the same customer or product, it comes out narrower than it should.</li>
 <li>Graphs, data and results are not stored.</li>
-<li>DynamicPricing and LeadMatch do not use these graphs or estimates in their recommendations yet.</li>
+<li>DynamicPricing and LeadMatch do not read these graphs or estimates: you choose the context for prices.</li>
 </ul>
 </section>
 
