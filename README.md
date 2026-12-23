@@ -159,6 +159,16 @@ python -m scripts.seed_dataset --company-id 1 --case lead_match --file synthetic
 python -m scripts.seed_dataset --company-id 1 --all-synthetic
 ```
 
+### Comercio simulado (`scripts/generar_comercio.py`)
+
+«Casa Lumen»: un pedido listo para enviar por cada función, en `app/static/ejemplos/`. La API los
+sirve en `/ejemplos/<archivo>`, y el manual explica qué tiene que encontrar cada uno. Se conoce la
+respuesta correcta (`VERDAD`), y `tests/test_comercio.py` comprueba que la API la encuentre.
+
+```bash
+python -m scripts.generar_comercio      # después de editar el script
+```
+
 ### Dataset sintético (`generate_synthetic_data.py`)
 
 Regenera `synthetic_data/lead_match.csv` desde cero (`python generate_synthetic_data.py`):

@@ -514,6 +514,7 @@ BODY_ES = """
 <nav aria-label="Contenido"><ol>
 <li><a href="#que-es">Qué es</a></li>
 <li><a href="#inicio">Primeros pasos</a></li>
+<li><a href="#ejemplo">Probar con un comercio simulado</a></li>
 <li><a href="#funcionamiento">Cómo funciona</a></li>
 <li><a href="#informacion">Qué datos maneja</a></li>
 <li><a href="#pricing">DynamicPricing</a></li>
@@ -556,7 +557,27 @@ BODY_ES = """
 <p>Para generar una nueva hace falta la clave vigente. Si la perdiste, tiene que intervenir quien administra la plataforma.</p>
 </section>
 
-<section id="funcionamiento"><h2>3. Cómo funciona</h2>
+<section id="ejemplo"><h2>3. Probar con un comercio simulado</h2>
+<p>Casa Lumen es una tienda de iluminación inventada. Sus datos salen de reglas que elegimos, así que se sabe cuál es la respuesta correcta y podés compararla con la de la API. Descargá cada archivo y mandalo tal como está.</p>
+<div class="table"><table>
+<tr><th>Archivo</th><th>Dónde mandarlo</th><th>La verdad que tiene que encontrar</th></tr>
+<tr><td><a href="/ejemplos/precios.json" download>precios.json</a></td><td><code>/dynamic-pricing/price</code></td><td>Elasticidades: lámpara −2,5, velador −3 y guirnalda −1,8. Los mejores precios son 20.000, 13.500 y 9.000; la guirnalda no llega en un día por el tope de variación. Del aplique hay solo 8 días: no alcanza, y mantiene el precio.</td></tr>
+<tr><td><a href="/ejemplos/precios_sin_contexto.json" download>precios_sin_contexto.json</a></td><td><code>/dynamic-pricing/price</code></td><td>Los mismos datos, sin decir cuándo era temporada alta. Recomienda <strong>subir</strong> el velador, cuando conviene bajarlo.</td></tr>
+<tr><td><a href="/ejemplos/reparto.json" download>reparto.json</a></td><td><code>/smart-route/plan-routes</code></td><td>Reparte 24 pedidos. <code>pedido-25</code> queda sin asignar, porque pesa más de lo que lleva cualquier vehículo.</td></tr>
+<tr><td><a href="/ejemplos/leads_historico.csv" download>leads_historico.csv</a></td><td><code>/datasets/lead_match</code>, y después <code>/lead-match/train</code></td><td>Compran más los recomendados y los que pasan más tiempo en el sitio.</td></tr>
+<tr><td><a href="/ejemplos/leads_nuevos.json" download>leads_nuevos.json</a></td><td><code>/lead-match/match</code></td><td>20 leads para 15 lugares: quedan 5 sin asignar. Probalo antes y después de entrenar.</td></tr>
+<tr><td><a href="/ejemplos/descuento.json" download>descuento.json</a></td><td><code>/causal/effects</code></td><td>El descuento suma 4 ventas por día. La diferencia simple da cerca de 8, porque hay más descuentos cuando ya se vendía más.</td></tr>
+<tr><td><a href="/ejemplos/experimento_plan.json" download>experimento_plan.json</a></td><td><code>/experiments/plan</code></td><td>Probar un espejo con luz, que todavía no tiene historial, a 22.500 en vez de 19.500: hacen falta menos de los 56 días que hay.</td></tr>
+<tr><td><a href="/ejemplos/experimento_resultado.json" download>experimento_resultado.json</a></td><td><code>/experiments/analyze</code></td><td>Las ventas caen 12% y aun así <code>conviene</code>: la ganancia sube 23%.</td></tr>
+</table></div>
+<p>Los números no van a coincidir exactos: las ventas simuladas tienen azar, como las reales. Lo correcto es que el valor verdadero esté dentro del intervalo que informa la API, cuando lo hay.</p>
+<pre><code>curl -X POST http://localhost:8000/api/v1/dynamic-pricing/price \\
+  -H "X-API-Key: TU_CLAVE" -H "Content-Type: application/json" -d @precios.json</code></pre>
+<p>También podés cargarlos desde el <a href="/dashboard">panel de pruebas</a>, con el botón «Cargar comercio simulado», para precios, reparto y leads.</p>
+<p class="note">Que la API encuentre estas respuestas muestra que los cálculos funcionan, no que vayan a servir en un comercio real, donde nadie conoce la verdad y los datos son menos prolijos.</p>
+</section>
+
+<section id="funcionamiento"><h2>4. Cómo funciona</h2>
 <p>Todo pedido pasa primero por cuatro controles, en este orden. Después sigue por una de las ocho líneas, según la ruta que se llamó.</p>
 <div class="graph">{{FLOW}}</div>{{LEGEND}}
 <h3>Cómo leer el grafo</h3>
@@ -570,7 +591,7 @@ BODY_ES = """
 </ul>
 </section>
 
-<section id="informacion"><h2>4. Qué datos maneja</h2>
+<section id="informacion"><h2>5. Qué datos maneja</h2>
 <p>La plataforma guarda los datos de la empresa, lo necesario para LeadMatch y los grafos y estimaciones causales que pidas guardar. Lo que se envía a DynamicPricing, a SmartRoute y a <code>/lead-match/match</code>, y los datos para probar un precio o estimar un efecto, se usan para responder y se descartan.</p>
 <div class="graph">{{INFO}}</div>
 <h3>Cómo leer el grafo</h3>
@@ -583,7 +604,7 @@ BODY_ES = """
 </ul>
 </section>
 
-<section id="pricing"><h2>5. DynamicPricing</h2>
+<section id="pricing"><h2>6. DynamicPricing</h2>
 <p>Estima cuánto cambia la demanda de cada producto según el precio y busca el precio más conveniente dentro de tus reglas.</p>
 <pre><code>curl -X POST http://localhost:8000/api/v1/dynamic-pricing/price \\
   -H "X-API-Key: TU_CLAVE" -H "Content-Type: application/json" \\
@@ -622,7 +643,7 @@ BODY_ES = """
 </ul>
 </section>
 
-<section id="experimentos"><h2>6. Probar un precio</h2>
+<section id="experimentos"><h2>7. Probar un precio</h2>
 <p>El historial de ventas puede engañar: si el precio subió justo en temporada alta, parece que subirlo no cuesta ventas. La forma más confiable de saberlo es un experimento: repartir al azar el precio actual y uno de prueba entre tiendas, zonas o días, y comparar.</p>
 <h3>Paso 1: planificar</h3>
 <p><code>POST /api/v1/experiments/plan</code> dice cuántas unidades hacen falta y qué precio va en cada una. Una unidad es una tienda, una zona o un día. No cambia los precios: eso lo hacés vos.</p>
@@ -653,7 +674,7 @@ BODY_ES = """
 <p class="note"><strong>Analizá una sola vez, al terminar.</strong> Mirar resultados parciales y cortar cuando dan bien lleva a ver efectos que no existen.</p>
 </section>
 
-<section id="route"><h2>7. SmartRoute</h2>
+<section id="route"><h2>8. SmartRoute</h2>
 <p>Reparte las paradas entre los vehículos y define el orden de cada recorrido.</p>
 <pre><code>curl -X POST http://localhost:8000/api/v1/smart-route/plan-routes \\
   -H "X-API-Key: TU_CLAVE" -H "Content-Type: application/json" \\
@@ -675,7 +696,7 @@ BODY_ES = """
 </ul>
 </section>
 
-<section id="lead"><h2>8. LeadMatch</h2>
+<section id="lead"><h2>9. LeadMatch</h2>
 <p>Estima la probabilidad de que cada lead compre y lo asigna al vendedor que más suma, sin superar la capacidad de cada uno. Funciona desde el primer día; con tu histórico puede puntuar según tus propios resultados.</p>
 <h3>Paso 1 (opcional): subir el histórico</h3>
 <p>Archivo <code>.csv</code>, <code>.tsv</code> o <code>.txt</code> de hasta 25 MB. Se aceptan los CSV de Excel en español. Las columnas <code>origin</code>, <code>time_on_site_minutes</code> y <code>company_size</code> describen al lead; <code>converted</code> indica si compró (<code>1</code>/<code>0</code>, <code>sí</code>/<code>no</code>, <code>yes</code>/<code>no</code> o <code>true</code>/<code>false</code>).</p>
@@ -709,7 +730,7 @@ BODY_ES = """
 <p>Se conservan las últimas 20 versiones. Las más viejas se borran al entrenar, salvo la vigente.</p>
 </section>
 
-<section id="causal"><h2>9. Grafos causales</h2>
+<section id="causal"><h2>10. Grafos causales</h2>
 <p>Sirven para saber, antes de medir un efecto, si los datos que tenés alcanzan y por qué variables hay que ajustar. Por ejemplo: si en temporada alta subís el precio y también vendés más, comparar precios y ventas sin tener en cuenta la temporada da un resultado engañoso.</p>
 <p>Vos describís qué variable influye en cuál. En este paso la API no recibe datos ni calcula el efecto: solo revisa el grafo.</p>
 <h3>Revisar el grafo</h3>
@@ -748,7 +769,7 @@ BODY_ES = """
 <div class="note"><strong>La respuesta vale lo que valga el grafo.</strong> La API no puede saber si olvidaste una causa: solo trabaja con lo que declarás.</div>
 </section>
 
-<section id="efectos"><h2>10. Estimar un efecto</h2>
+<section id="efectos"><h2>11. Estimar un efecto</h2>
 <p><code>POST /api/v1/causal/effects</code> responde cuánto cambia un resultado por una acción que se hizo o no se hizo (por ejemplo, un descuento), descontando lo que se explica por otras causas. Usa el grafo para decidir por qué variables ajustar.</p>
 <p>En <a href="/docs">/docs</a> hay un pedido de ejemplo listo para probar: 240 días simulados en los que un descuento suma 5 ventas. La comparación simple da 8,9, porque en temporada alta hay más descuentos y también más ventas; la estimación ajustada da cerca de 5.</p>
 <h3>Qué mandar</h3>
@@ -782,7 +803,7 @@ BODY_ES = """
 <div class="note"><strong>Ningún control detecta con certeza una causa que no declaraste.</strong> Para una decisión importante, un experimento con asignación al azar es más confiable.</div>
 </section>
 
-<section id="datasets"><h2>11. Administrar datasets</h2>
+<section id="datasets"><h2>12. Administrar datasets</h2>
 <div class="table"><table>
 <tr><th>Acción</th><th>Ruta</th><th>Detalle</th></tr>
 <tr><td>Subir</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>Un archivo idéntico a otro ya subido no se duplica.</td></tr>
@@ -795,7 +816,7 @@ BODY_ES = """
 <p>Cada empresa puede tener hasta 50 datasets y 500 MB en total. Al llegar al tope, borrá los que ya no uses o reemplazá uno existente.</p>
 </section>
 
-<section id="limites"><h2>12. Límites y errores</h2>
+<section id="limites"><h2>13. Límites y errores</h2>
 <div class="table"><table>
 <tr><th>Límite</th><th>Valor</th></tr>
 <tr><td>Pedidos por empresa</td><td>120 por minuto; <code>/train</code>, 5; subir o reemplazar datasets, 10</td></tr>
@@ -822,7 +843,7 @@ BODY_ES = """
 </table></div>
 </section>
 
-<section id="limitaciones"><h2>13. Limitaciones actuales</h2>
+<section id="limitaciones"><h2>14. Limitaciones actuales</h2>
 <p>Conviene conocerlas antes de usar los resultados en una decisión real.</p>
 <h3>DynamicPricing</h3>
 <ul>
@@ -863,7 +884,7 @@ BODY_ES = """
 </ul>
 </section>
 
-<section id="operacion"><h2>14. Instalación</h2>
+<section id="operacion"><h2>15. Instalación</h2>
 <p>Para quien instala la plataforma. Requiere Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env
@@ -885,6 +906,7 @@ BODY_EN = """
 <nav aria-label="Contents"><ol>
 <li><a href="#what">What it is</a></li>
 <li><a href="#start">Getting started</a></li>
+<li><a href="#example">Try it with a simulated shop</a></li>
 <li><a href="#operation">How it works</a></li>
 <li><a href="#information">What data it handles</a></li>
 <li><a href="#pricing">DynamicPricing</a></li>
@@ -927,7 +949,27 @@ BODY_EN = """
 <p>Generating a new key requires the current one. If you have lost it, the platform administrator has to step in.</p>
 </section>
 
-<section id="operation"><h2>3. How it works</h2>
+<section id="example"><h2>3. Try it with a simulated shop</h2>
+<p>Casa Lumen is a made-up lighting shop. Its data comes from rules we chose, so the correct answer is known and you can compare it with the API's. Download each file and send it as it is.</p>
+<div class="table"><table>
+<tr><th>File</th><th>Where to send it</th><th>The truth it has to find</th></tr>
+<tr><td><a href="/ejemplos/precios.json" download>precios.json</a></td><td><code>/dynamic-pricing/price</code></td><td>Elasticities: desk lamp (lampara) −2.5, bedside lamp (velador) −3 and string lights (guirnalda) −1.8. The best prices are 20,000, 13,500 and 9,000; the string lights cannot get there in one day because of the variation cap. The wall light (aplique) has only 8 days: not enough, so it keeps its price.</td></tr>
+<tr><td><a href="/ejemplos/precios_sin_contexto.json" download>precios_sin_contexto.json</a></td><td><code>/dynamic-pricing/price</code></td><td>The same data, without saying when it was high season. It recommends <strong>raising</strong> the bedside lamp, when lowering it is better.</td></tr>
+<tr><td><a href="/ejemplos/reparto.json" download>reparto.json</a></td><td><code>/smart-route/plan-routes</code></td><td>It delivers 24 orders. <code>pedido-25</code> is left unassigned because it weighs more than any vehicle can carry.</td></tr>
+<tr><td><a href="/ejemplos/leads_historico.csv" download>leads_historico.csv</a></td><td><code>/datasets/lead_match</code>, then <code>/lead-match/train</code></td><td>Referred leads and those who spend longer on the site buy more.</td></tr>
+<tr><td><a href="/ejemplos/leads_nuevos.json" download>leads_nuevos.json</a></td><td><code>/lead-match/match</code></td><td>20 leads for 15 slots: 5 are left unassigned. Try it before and after training.</td></tr>
+<tr><td><a href="/ejemplos/descuento.json" download>descuento.json</a></td><td><code>/causal/effects</code></td><td>The discount adds 4 sales per day. The simple difference gives about 8, because there are more discounts when sales were already higher.</td></tr>
+<tr><td><a href="/ejemplos/experimento_plan.json" download>experimento_plan.json</a></td><td><code>/experiments/plan</code></td><td>Testing a lighted mirror, which has no history yet, at 22,500 instead of 19,500: it needs fewer than the 56 days available.</td></tr>
+<tr><td><a href="/ejemplos/experimento_resultado.json" download>experimento_resultado.json</a></td><td><code>/experiments/analyze</code></td><td>Sales drop 12% and it still pays off (<code>conviene</code>): profit goes up 23%.</td></tr>
+</table></div>
+<p>The numbers will not match exactly: simulated sales include chance, like real ones. What matters is that the true value falls within the interval the API reports, when there is one.</p>
+<pre><code>curl -X POST http://localhost:8000/api/v1/dynamic-pricing/price \\
+  -H "X-API-Key: YOUR_KEY" -H "Content-Type: application/json" -d @precios.json</code></pre>
+<p>You can also load them from the <a href="/dashboard">test panel</a> (in Spanish), with the «Cargar comercio simulado» button, for prices, delivery and leads.</p>
+<p class="note">The API finding these answers shows that the calculations work, not that they will be useful in a real shop, where nobody knows the truth and data is messier.</p>
+</section>
+
+<section id="operation"><h2>4. How it works</h2>
 <p>Every request first goes through four controls, in this order. It then follows one of the eight lines, depending on the route called.</p>
 <div class="graph">{{FLOW}}</div>{{LEGEND}}
 <h3>How to read the graph</h3>
@@ -941,7 +983,7 @@ BODY_EN = """
 </ul>
 </section>
 
-<section id="information"><h2>4. What data it handles</h2>
+<section id="information"><h2>5. What data it handles</h2>
 <p>The platform stores company data, what LeadMatch needs, and the causal graphs and estimates you ask it to save. Whatever you send to DynamicPricing, SmartRoute and <code>/lead-match/match</code>, and the data for testing a price or estimating an effect, is used to respond and then discarded.</p>
 <div class="graph">{{INFO}}</div>
 <h3>How to read the graph</h3>
@@ -954,7 +996,7 @@ BODY_EN = """
 </ul>
 </section>
 
-<section id="pricing"><h2>5. DynamicPricing</h2>
+<section id="pricing"><h2>6. DynamicPricing</h2>
 <p>It estimates how demand for each product changes with price and looks for the best price within your rules.</p>
 <pre><code>curl -X POST http://localhost:8000/api/v1/dynamic-pricing/price \\
   -H "X-API-Key: YOUR_KEY" -H "Content-Type: application/json" \\
@@ -993,7 +1035,7 @@ BODY_EN = """
 </ul>
 </section>
 
-<section id="experiments"><h2>6. Testing a price</h2>
+<section id="experiments"><h2>7. Testing a price</h2>
 <p>Sales history can mislead: if the price went up right in high season, it looks as if raising it costs no sales. The most reliable way to find out is an experiment: assign the current price and a test price at random across stores, areas or days, and compare.</p>
 <h3>Step 1: plan</h3>
 <p><code>POST /api/v1/experiments/plan</code> tells you how many units you need and which price goes to each one. A unit is a store, an area or a day. It does not change your prices: you do that.</p>
@@ -1024,7 +1066,7 @@ BODY_EN = """
 <p class="note"><strong>Analyze only once, at the end.</strong> Checking partial results and stopping when they look good leads you to see effects that do not exist.</p>
 </section>
 
-<section id="route"><h2>7. SmartRoute</h2>
+<section id="route"><h2>8. SmartRoute</h2>
 <p>It distributes stops among vehicles and sets the order of each trip.</p>
 <pre><code>curl -X POST http://localhost:8000/api/v1/smart-route/plan-routes \\
   -H "X-API-Key: YOUR_KEY" -H "Content-Type: application/json" \\
@@ -1046,7 +1088,7 @@ BODY_EN = """
 </ul>
 </section>
 
-<section id="lead"><h2>8. LeadMatch</h2>
+<section id="lead"><h2>9. LeadMatch</h2>
 <p>It estimates how likely each lead is to buy and assigns it to the sales rep who adds the most, without exceeding anyone's capacity. It works from day one; with your history it can score based on your own results.</p>
 <h3>Step 1 (optional): upload your history</h3>
 <p>A <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file of up to 25 MB. CSV files from Spanish-language Excel are accepted. The columns <code>origin</code>, <code>time_on_site_minutes</code> and <code>company_size</code> describe the lead; <code>converted</code> says whether the lead bought (<code>1</code>/<code>0</code>, <code>yes</code>/<code>no</code>, <code>sí</code>/<code>no</code> or <code>true</code>/<code>false</code>).</p>
@@ -1080,7 +1122,7 @@ BODY_EN = """
 <p>The last 20 versions are kept. Older ones are deleted when training, except the current one.</p>
 </section>
 
-<section id="causal"><h2>9. Causal graphs</h2>
+<section id="causal"><h2>10. Causal graphs</h2>
 <p>Use them to find out, before measuring an effect, whether your data is enough and which variables to adjust for. For example: if you raise prices in high season and also sell more, comparing prices and sales without accounting for the season gives a misleading result.</p>
 <p>You describe which variable influences which. At this step the API receives no data and does not calculate the effect: it only reviews the graph.</p>
 <h3>Check the graph</h3>
@@ -1119,7 +1161,7 @@ BODY_EN = """
 <div class="note"><strong>The answer is only as good as the graph.</strong> The API cannot know whether you forgot a cause: it only works with what you declare.</div>
 </section>
 
-<section id="effects"><h2>10. Estimating an effect</h2>
+<section id="effects"><h2>11. Estimating an effect</h2>
 <p><code>POST /api/v1/causal/effects</code> tells you how much an outcome changes because of an action that was or was not taken (for example, a discount), leaving out what other causes explain. It uses the graph to decide which variables to adjust for.</p>
 <p><a href="/docs">/docs</a> has a sample request ready to try: 240 simulated days in which a discount adds 5 sales. The simple comparison gives 8.9, because high season has more discounts and also more sales; the adjusted estimate gives about 5.</p>
 <h3>What to send</h3>
@@ -1153,7 +1195,7 @@ BODY_EN = """
 <div class="note"><strong>No check can reliably detect a cause you did not declare.</strong> For an important decision, an experiment with random assignment is more reliable.</div>
 </section>
 
-<section id="datasets"><h2>11. Managing datasets</h2>
+<section id="datasets"><h2>12. Managing datasets</h2>
 <div class="table"><table>
 <tr><th>Action</th><th>Route</th><th>Details</th></tr>
 <tr><td>Upload</td><td><code>POST /api/v1/datasets/lead_match</code></td><td>A file identical to one already uploaded is not duplicated.</td></tr>
@@ -1166,7 +1208,7 @@ BODY_EN = """
 <p>Each company can have up to 50 datasets and 500 MB in total. When you reach the limit, delete the ones you no longer use or replace an existing one.</p>
 </section>
 
-<section id="limits"><h2>12. Limits and errors</h2>
+<section id="limits"><h2>13. Limits and errors</h2>
 <div class="table"><table>
 <tr><th>Limit</th><th>Value</th></tr>
 <tr><td>Requests per company</td><td>120 per minute; <code>/train</code>, 5; uploading or replacing datasets, 10</td></tr>
@@ -1193,7 +1235,7 @@ BODY_EN = """
 </table></div>
 </section>
 
-<section id="limitations"><h2>13. Current limitations</h2>
+<section id="limitations"><h2>14. Current limitations</h2>
 <p>These are worth knowing before you use the results in a real decision.</p>
 <h3>DynamicPricing</h3>
 <ul>
@@ -1234,7 +1276,7 @@ BODY_EN = """
 </ul>
 </section>
 
-<section id="install"><h2>14. Installation</h2>
+<section id="install"><h2>15. Installation</h2>
 <p>For whoever installs the platform. Requires Python 3.11.</p>
 <pre><code>pip install -r requirements.txt
 cp .env.example .env

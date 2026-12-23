@@ -1,0 +1,45 @@
+{
+  "leads": [
+    {"lead_id": "nuevo-1", "origin": "recomendado", "time_on_site_minutes": 2.9, "company_size": 119},
+    {"lead_id": "nuevo-2", "origin": "publicidad", "time_on_site_minutes": 2.4, "company_size": 231},
+    {"lead_id": "nuevo-3", "origin": "recomendado", "time_on_site_minutes": 3.8, "company_size": 14},
+    {"lead_id": "nuevo-4", "origin": "busqueda", "time_on_site_minutes": 9.0, "company_size": 168},
+    {"lead_id": "nuevo-5", "origin": "redes", "time_on_site_minutes": 16.0, "company_size": 179},
+    {"lead_id": "nuevo-6", "origin": "busqueda", "time_on_site_minutes": 1.6, "company_size": 106},
+    {"lead_id": "nuevo-7", "origin": "busqueda", "time_on_site_minutes": 3.6, "company_size": 239},
+    {"lead_id": "nuevo-8", "origin": "busqueda", "time_on_site_minutes": 3.6, "company_size": 4},
+    {"lead_id": "nuevo-9", "origin": "recomendado", "time_on_site_minutes": 20.3, "company_size": 125},
+    {"lead_id": "nuevo-10", "origin": "recomendado", "time_on_site_minutes": 1.0, "company_size": 140},
+    {"lead_id": "nuevo-11", "origin": "busqueda", "time_on_site_minutes": 2.4, "company_size": 58},
+    {"lead_id": "nuevo-12", "origin": "recomendado", "time_on_site_minutes": 5.2, "company_size": 213},
+    {"lead_id": "nuevo-13", "origin": "redes", "time_on_site_minutes": 0.2, "company_size": 243},
+    {"lead_id": "nuevo-14", "origin": "recomendado", "time_on_site_minutes": 13.8, "company_size": 273},
+    {"lead_id": "nuevo-15", "origin": "publicidad", "time_on_site_minutes": 11.1, "company_size": 60},
+    {"lead_id": "nuevo-16", "origin": "redes", "time_on_site_minutes": 18.8, "company_size": 101},
+    {"lead_id": "nuevo-17", "origin": "publicidad", "time_on_site_minutes": 19.7, "company_size": 115},
+    {"lead_id": "nuevo-18", "origin": "recomendado", "time_on_site_minutes": 30.8, "company_size": 161},
+    {"lead_id": "nuevo-19", "origin": "recomendado", "time_on_site_minutes": 0.0, "company_size": 216},
+    {"lead_id": "nuevo-20", "origin": "publicidad", "time_on_site_minutes": 1.2, "company_size": 213}
+  ],
+  "reps": [
+    {
+      "rep_id": "ana",
+      "capacity": 5,
+      "historical_close_rate": 0.4,
+      "specialties": ["recomendado"]
+    },
+    {
+      "rep_id": "bruno",
+      "capacity": 5,
+      "historical_close_rate": 0.3,
+      "specialties": ["redes", "publicidad"]
+    },
+    {
+      "rep_id": "carla",
+      "capacity": 5,
+      "historical_close_rate": 0.35,
+      "specialties": ["busqueda"]
+    }
+  ],
+  "specialty_bonus": 1.2
+}
