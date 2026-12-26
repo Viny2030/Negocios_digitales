@@ -18,5 +18,5 @@ scipy==1.13.*
 joblib==1.4.*
 # Grafos causales (app/cases/causal/): separación y conjuntos mínimos de ajuste.
 networkx==3.6.*
-email-validator==2.3.*
+email-validator==2.4.*
 slowapi==0.1.10
