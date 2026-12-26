@@ -7,7 +7,7 @@ pydantic==2.14.*
 pydantic-settings==2.16.*
 sqlalchemy==2.1.*
 psycopg2-binary==2.9.*
-alembic==1.13.*
+alembic==1.20.*
 # Dependencia de Alembic; piso por GHSA-5639-2j2p-m4mx.
 mako>=1.4.3
 python-multipart==0.0.34
