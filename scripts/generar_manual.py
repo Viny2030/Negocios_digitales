@@ -828,7 +828,7 @@ BODY_ES = """
 <tr><td>SmartRoute</td><td>100 paradas y 100 vehículos; horarios de hasta 10.000.000 de minutos</td></tr>
 <tr><td>Grafos causales</td><td>50 variables y 500 flechas; 200 versiones guardadas por empresa</td></tr>
 <tr><td>Estimar un efecto</td><td>De 50 observaciones por grupo a 50.000 en total; 10 del grupo más chico por variable de ajuste; 20 categorías por variable; 10 pedidos por minuto; 500 estimaciones guardadas por empresa</td></tr>
-<tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo; <code>time_on_site_minutes</code> hasta 10.080 (una semana) y <code>company_size</code> hasta 10.000.000, también en el histórico para entrenar</td></tr>
+<tr><td>LeadMatch</td><td>1.000 leads, 200 vendedores y 2.000.000 de combinaciones de lead por cupo; hasta 100 <code>specialties</code> por vendedor, de 100 caracteres cada una; <code>time_on_site_minutes</code> hasta 10.080 (una semana) y <code>company_size</code> hasta 10.000.000, también en el histórico para entrenar</td></tr>
 </table></div>
 <div class="table"><table>
 <tr><th>Código</th><th>Qué pasó</th><th>Qué hacer</th></tr>
@@ -1220,7 +1220,7 @@ BODY_EN = """
 <tr><td>SmartRoute</td><td>100 stops and 100 vehicles; times up to 10,000,000 minutes</td></tr>
 <tr><td>Causal graphs</td><td>50 variables and 500 arrows; 200 saved versions per company</td></tr>
 <tr><td>Estimating an effect</td><td>From 50 observations per group to 50,000 in total; 10 from the smaller group per adjustment variable; 20 categories per variable; 10 requests per minute; 500 saved estimates per company</td></tr>
-<tr><td>LeadMatch</td><td>1,000 leads, 200 sales reps and 2,000,000 lead-by-slot combinations; <code>time_on_site_minutes</code> up to 10,080 (one week) and <code>company_size</code> up to 10,000,000, also in the training history</td></tr>
+<tr><td>LeadMatch</td><td>1,000 leads, 200 sales reps and 2,000,000 lead-by-slot combinations; up to 100 <code>specialties</code> per rep, 100 characters each; <code>time_on_site_minutes</code> up to 10,080 (one week) and <code>company_size</code> up to 10,000,000, also in the training history</td></tr>
 </table></div>
 <div class="table"><table>
 <tr><th>Code</th><th>What happened</th><th>What to do</th></tr>

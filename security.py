@@ -60,3 +60,14 @@ def get_current_company(
     if not company:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="API Key inválida")
     return company
+
+
+def get_company_sin_conexion(
+    company: Company = Depends(get_current_company),
+    db: Session = Depends(get_db),
+) -> Company:
+    """Como get_current_company, para endpoints que solo calculan: devuelve la conexión al
+    pool antes de empezar. Si no, unos pocos cálculos largos la agotaban y el resto de la
+    API (incluido /health) quedaba sin base. La empresa queda con sus datos ya cargados."""
+    db.close()
+    return company

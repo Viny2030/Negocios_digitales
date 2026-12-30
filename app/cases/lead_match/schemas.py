@@ -11,7 +11,9 @@ Dos componentes algorítmicos separados, cada uno con su propio módulo:
     período.
 """
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.schemas.common import ID_MAXIMO, Texto
 
@@ -23,6 +25,10 @@ _SOLO_NUMEROS_FINITOS = ConfigDict(allow_inf_nan=False)
 MAX_LEADS = 1000
 MAX_REPS = 200
 MAX_MATCH_CELLS = 2_000_000
+# El origen de cada lead se busca en las specialties una vez por combinación: sin tope, un
+# solo pedido ocupaba la CPU durante minutos.
+MAX_SPECIALTIES = 100
+MAX_SPECIALTY_LENGTH = 100
 
 # Techos de las features. Sin ellos, valores sin sentido (company_size cerca de 2**63)
 # desbordaban el producto de la regresión logística: no rompía nada (la probabilidad
@@ -51,8 +57,10 @@ class SalesRep(BaseModel):
     historical_close_rate: float = Field(
         default=0.5, ge=0, le=1, description="Tasa de cierre histórica del vendedor, la maneja el CRM del cliente"
     )
-    specialties: list[str] = Field(
-        default_factory=list, description="Orígenes de lead en los que el vendedor históricamente convierte mejor"
+    specialties: list[Annotated[str, StringConstraints(max_length=MAX_SPECIALTY_LENGTH)]] = Field(
+        default_factory=list,
+        max_length=MAX_SPECIALTIES,
+        description="Orígenes de lead en los que el vendedor históricamente convierte mejor",
     )
 
 

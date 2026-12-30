@@ -17,8 +17,8 @@ from scipy.optimize import linear_sum_assignment
 from app.cases.lead_match.schemas import LeadAssignment, LeadFeatures, SalesRep
 
 
-def _affinity(rep: SalesRep, lead: LeadFeatures, specialty_bonus: float) -> float:
-    bonus = specialty_bonus if lead.origin in rep.specialties else 1.0
+def _affinity(rep: SalesRep, specialties: set[str], lead: LeadFeatures, specialty_bonus: float) -> float:
+    bonus = specialty_bonus if lead.origin in specialties else 1.0
     return rep.historical_close_rate * bonus
 
 
@@ -38,10 +38,10 @@ def match_leads(
         # Más cupos que leads no cambian el resultado y solo agrandan la matriz.
         slot_rep_ids.extend([rep.rep_id] * min(rep.capacity, len(leads)))
 
-    reps_by_id = {rep.rep_id: rep for rep in capacitated_reps}
+    reps_by_id = {rep.rep_id: (rep, set(rep.specialties)) for rep in capacitated_reps}
     score_matrix = [
         [
-            conversion_probabilities[lead.lead_id] * _affinity(reps_by_id[rep_id], lead, specialty_bonus)
+            conversion_probabilities[lead.lead_id] * _affinity(*reps_by_id[rep_id], lead, specialty_bonus)
             for rep_id in slot_rep_ids
         ]
         for lead in leads

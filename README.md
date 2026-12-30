@@ -429,7 +429,7 @@ aparte e indicar la URL de la API en el campo correspondiente.
 | SmartRoute | 100 paradas y 100 vehículos | 422 |
 | Grafos causales | 50 variables y 500 flechas; 200 versiones guardadas por empresa | 422; 409 |
 | Estimar un efecto | 50 observaciones por grupo a 50.000 en total; 10 pedidos por minuto; 500 guardadas por empresa | 422; 429; 409 |
-| LeadMatch | 1.000 leads, 200 vendedores, 2.000.000 de combinaciones lead x cupo | 422 |
+| LeadMatch | 1.000 leads, 200 vendedores, 2.000.000 de combinaciones lead x cupo; 100 `specialties` por vendedor, de 100 caracteres | 422 |
 
 También dan 422 los números fuera de rango: más de 1.000.000.000 de unidades (stock o
 ventas), ventanas horarias de más de 10.000.000 de minutos, o un `dataset_id` imposible.

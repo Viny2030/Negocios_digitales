@@ -19,7 +19,7 @@ from app.services.dataset_ingestion import DatasetFileMissingError, ensure_datas
 from config import get_settings
 from database import get_db
 from rate_limit import limiter
-from security import get_current_company
+from security import get_company_sin_conexion, get_current_company
 
 router = APIRouter(prefix="/lead-match", tags=["lead-match"])
 settings = get_settings()
@@ -41,7 +41,7 @@ def _list_versions(company_id: int) -> list[ModelVersion]:
 @router.post("/match", response_model=MatchResponse)
 def match_endpoint(
     payload: MatchRequest,
-    company: Company = Depends(get_current_company),
+    company: Company = Depends(get_company_sin_conexion),
 ):
     """Puntúa cada lead (probabilidad de conversión) y lo asigna al vendedor que
     maximiza el score esperado, respetando la capacidad de cada uno."""
@@ -75,6 +75,7 @@ def train_endpoint(
         ensure_dataset_file(dataset)
     except DatasetFileMissingError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    db.close()  # entrenar no usa la base: se devuelve la conexión al pool
 
     try:
         version_id, metrics, promoted, reason = train_for_company(company.id, dataset.file_path, dataset.id)

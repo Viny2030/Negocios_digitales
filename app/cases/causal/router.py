@@ -27,7 +27,7 @@ from app.models.company import Company
 from app.schemas.common import ID_MAXIMO
 from database import get_db
 from rate_limit import limiter
-from security import get_current_company
+from security import get_company_sin_conexion, get_current_company
 
 router = APIRouter(prefix="/causal", tags=["causal"])
 
@@ -51,7 +51,7 @@ def _errors_as_http():
 @router.post("/dag/validate", response_model=DagValidateResponse)
 def validate_dag_endpoint(
     payload: DagValidateRequest,
-    company: Company = Depends(get_current_company),  # noqa: ARG001 -- autentica/gatea el request
+    company: Company = Depends(get_company_sin_conexion),  # noqa: ARG001 -- autentica/gatea el request
 ):
     """Revisa que el grafo sea un DAG: variables declaradas, sin repeticiones y sin ciclos.
     Un grafo con problemas responde 200 con `valid: false` y la lista completa."""
@@ -69,7 +69,9 @@ def identify_endpoint(
     estima el efecto. La respuesta vale lo que valga el grafo: una causa común que no se
     declaró no se puede detectar."""
     with _errors_as_http():
-        return identify(storage.with_dag(db, company.id, payload))
+        payload = storage.with_dag(db, company.id, payload)
+        db.close()  # el cálculo no usa la base: se devuelve la conexión al pool
+        return identify(payload)
 
 
 @router.post("/effects", response_model=EffectResponse)
@@ -92,6 +94,7 @@ def effects_endpoint(
         payload = storage.with_dag(db, company_id, payload)
         if payload.save:
             storage.check_run_quota(db, company_id)  # antes de calcular
+        db.close()  # el cálculo no usa la base: se devuelve la conexión al pool
         result = estimate_effect(payload)
         if payload.save:
             result.run_id = storage.save_run(db, company_id, payload, result)

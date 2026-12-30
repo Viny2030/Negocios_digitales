@@ -76,6 +76,18 @@ def _default(reason: str) -> ElasticityModel:
     )
 
 
+def _count_context_columns(contexts: list[Context]) -> int:
+    """Cuántas columnas devolvería `_encode_context`: las que varían."""
+    total = 0
+    for name in contexts[0]:
+        distinct = len({c[name] for c in contexts})
+        if isinstance(contexts[0][name], str):
+            total += distinct - 1  # una por categoría, menos la primera
+        else:
+            total += distinct > 1
+    return total
+
+
 def _encode_context(contexts: list[Context], current: Context | None) -> tuple[np.ndarray, np.ndarray | None]:
     """Una columna por variable numérica y una por categoría (menos la primera), más la misma
     codificación del contexto actual. Las columnas quedan estandarizadas, y las que no varían
@@ -125,10 +137,13 @@ def fit_elasticity(
     x_context, x_now = np.empty((len(price), 0)), None
     if contexts:
         names = tuple(sorted(contexts[0]))
-        x_context, x_now = _encode_context([contexts[i] for i in keep], current_context)
-        needed = MIN_OBSERVATIONS_FOR_FIT + OBSERVATIONS_PER_CONTEXT_TERM * x_context.shape[1]
+        kept = [contexts[i] for i in keep]
+        # Se cuentan las columnas antes de armarlas: con muchas categorías distintas la matriz
+        # (eventos x categorías) ocupaba gigas, para terminar descartada igual.
+        needed = MIN_OBSERVATIONS_FOR_FIT + OBSERVATIONS_PER_CONTEXT_TERM * _count_context_columns(kept)
         if len(price) < needed:
             return _default(f"para ajustar por ese contexto hacen falta al menos {needed} eventos")
+        x_context, x_now = _encode_context(kept, current_context)
 
     log_price = np.log(price)
     centered = log_price - log_price.mean()
